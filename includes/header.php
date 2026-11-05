@@ -48,6 +48,7 @@ if (isset($pdo)) {
     <script>(function(){try{var t=localStorage.getItem('swinotech-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else if(window.matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
     <script>(function(){try{if(localStorage.getItem('swinotech-sidebar-collapsed')==='true')document.documentElement.classList.add('sidebar-collapsed');}catch(e){}})();</script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="icon" type="image/png" sizes="48x48" href="<?= BASE_URL ?>/icons/favicon.png?v=<?= filemtime(__DIR__ . '/../icons/favicon.png') ?>">
     <link href="<?= BASE_URL ?>/assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
