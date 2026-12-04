@@ -44,7 +44,6 @@
         </div>
         <?php foreach ($nav as $item): ?><?php $active = $item['section'] === 'dashboard' ? $isDashboard : $currentSection === $item['section']; ?><a href="<?= BASE_URL . '/' . $item['href'] ?>" class="mobile-nav-link<?= $active ? ' active' : '' ?>" <?= $active ? 'aria-current="page"' : '' ?>><i data-lucide="<?= e($item['icon']) ?>" aria-hidden="true"></i><?= e($item['label']) ?></a><?php endforeach; ?>
         <?php if ($role === 'admin'): ?>
-            <?php $settingsActive = $currentSection === 'settings'; ?><a href="<?= BASE_URL ?>/settings/index.php" class="mobile-nav-link<?= $settingsActive ? ' active' : '' ?>" <?= $settingsActive ? 'aria-current="page"' : '' ?>><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
             <?php $usersActive = $currentSection === 'users'; ?><a href="<?= BASE_URL ?>/users/index.php" class="mobile-nav-link<?= $usersActive ? ' active' : '' ?>" <?= $usersActive ? 'aria-current="page"' : '' ?>><i data-lucide="users" aria-hidden="true"></i>Users</a>
             <?php $auditActive = $currentSection === 'audit'; ?><a href="<?= BASE_URL ?>/audit/index.php" class="mobile-nav-link<?= $auditActive ? ' active' : '' ?>" <?= $auditActive ? 'aria-current="page"' : '' ?>><i data-lucide="scroll-text" aria-hidden="true"></i>Audit Logs</a>
         <?php endif; ?>

@@ -4,6 +4,12 @@ require_login();
 $pageTitle = $pageTitle ?? 'SwinoTech';
 $flashMessage = take_flash();
 $role = $_SESSION['role'] ?? 'staff';
+$username = trim((string) ($_SESSION['username'] ?? 'User'));
+$usernameParts = preg_split('/[\s._-]+/', $username, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+$usernameInitials = count($usernameParts) > 1
+    ? strtoupper(substr($usernameParts[0], 0, 1) . substr($usernameParts[1], 0, 1))
+    : strtoupper(substr($username, 0, 2));
+$usernameInitials = $usernameInitials !== '' ? $usernameInitials : 'U';
 $nav = [
     ['label' => 'Dashboard', 'href' => 'dashboard.php', 'icon' => 'layout-dashboard', 'section' => 'dashboard'],
     ['label' => 'Pig Inventory', 'href' => 'pigs/index.php', 'icon' => 'piggy-bank', 'section' => 'pigs'],
@@ -126,8 +132,6 @@ if (isset($pdo)) {
                 </a>
             <?php endforeach; ?>
             <?php if ($role === 'admin'): ?>
-                <?php $settingsActive = $currentSection === 'settings'; ?>
-                <a class="<?= $settingsActive ? 'active' : '' ?>" href="<?= BASE_URL ?>/settings/index.php" <?= $settingsActive ? 'aria-current="page"' : '' ?>><i class="nav-icon" data-lucide="settings" aria-hidden="true"></i><span>Settings</span></a>
                 <?php $usersActive = $currentSection === 'users'; ?>
                 <a class="<?= $usersActive ? 'active' : '' ?>" href="<?= BASE_URL ?>/users/index.php" <?= $usersActive ? 'aria-current="page"' : '' ?>><i class="nav-icon" data-lucide="users" aria-hidden="true"></i><span>Users</span></a>
                 <?php $auditActive = $currentSection === 'audit'; ?>
@@ -152,7 +156,28 @@ if (isset($pdo)) {
             </div>
             <div class="alerts-control"><button class="icon-button" type="button" aria-label="Open alerts" aria-expanded="false" data-alert-toggle><i data-lucide="bell" aria-hidden="true"></i><?php if ($headerAlerts): ?><span class="alert-count"><?= count($headerAlerts) ?></span><?php endif; ?></button><div class="alerts-dropdown" data-alert-menu hidden><div class="alerts-dropdown-head"><strong>Alerts</strong><span><?= count($headerAlerts) ?> active</span></div><?php if (!$headerAlerts): ?><p class="empty-state">Everything is under control.</p><?php else: foreach (array_slice($headerAlerts, 0, 5) as $alert): ?><a href="<?= BASE_URL . '/' . e($alert['href']) ?>" class="alert-menu-item"><i data-lucide="<?= e($alert['icon']) ?>" aria-hidden="true"></i><span><strong><?= e($alert['title']) ?></strong><small><?= e($alert['meta']) ?></small></span></a><?php endforeach; endif; ?></div></div>
             <button class="theme-toggle icon-button" type="button" aria-label="Toggle dark mode" aria-pressed="false" data-theme-toggle><i data-lucide="moon" aria-hidden="true"></i><span class="visually-hidden" data-theme-label>Enable dark mode</span></button>
-            <div class="account-control"><button class="icon-button account-toggle" type="button" aria-label="Open user menu" aria-expanded="false" data-account-toggle><i data-lucide="user-round" aria-hidden="true"></i></button><div class="account-dropdown" data-account-menu hidden><div class="account-identity"><span class="avatar"><?= e(strtoupper(substr($_SESSION['username'] ?? 'U', 0, 1))) ?></span><span><strong><?= e($_SESSION['username'] ?? 'User') ?></strong><small><i data-lucide="shield-check" aria-hidden="true"></i><?= e(ucfirst($role)) ?></small></span></div><a href="<?= BASE_URL ?>/logout.php" class="logout-link"><i data-lucide="log-out" aria-hidden="true"></i><span>Logout</span></a></div></div>
+            <div class="account-control">
+                <button class="icon-button account-toggle" type="button" aria-label="Open account menu for <?= e($username) ?>" aria-expanded="false" aria-controls="account-menu" data-account-toggle>
+                    <span class="account-toggle-initials" aria-hidden="true"><?= e($usernameInitials) ?></span>
+                </button>
+                <div class="account-dropdown" id="account-menu" data-account-menu hidden>
+                    <div class="account-identity">
+                        <span class="account-avatar" aria-hidden="true"><?= e($usernameInitials) ?></span>
+                        <span class="account-identity-copy">
+                            <small class="account-kicker">Signed in as</small>
+                            <strong><?= e($username) ?></strong>
+                            <span class="account-role"><?= e(ucfirst($role)) ?></span>
+                        </span>
+                    </div>
+                    <nav class="account-menu-links" aria-label="Account options">
+                        <?php if ($role === 'admin'): ?>
+                            <?php $settingsActive = $currentSection === 'settings'; ?>
+                            <a class="account-menu-link<?= $settingsActive ? ' active' : '' ?>" href="<?= BASE_URL ?>/settings/index.php" <?= $settingsActive ? 'aria-current="page"' : '' ?>><i data-lucide="settings" aria-hidden="true"></i><span>Settings</span></a>
+                        <?php endif; ?>
+                        <a class="account-menu-link account-menu-link--danger" href="<?= BASE_URL ?>/logout.php"><i data-lucide="log-out" aria-hidden="true"></i><span>Sign out</span></a>
+                    </nav>
+                </div>
+            </div>
         </header>
         <?php if ($systemNotice): ?>
             <div class="system-notice-shell">
