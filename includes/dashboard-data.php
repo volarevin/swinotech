@@ -61,16 +61,12 @@ function dashboard_notifications(PDO $pdo, array $profile, string $role = 'admin
     return $notifications;
 }
 
-function dashboard_stats(PDO $pdo, array $profile): array
+function dashboard_stats(PDO $pdo): array
 {
-    $stats = ['total_active' => 0, 'boar' => 0, 'fattener' => 0, 'sow' => 0, 'sales_month' => 0.0, 'sales_previous' => 0.0, 'due_soon' => 0, 'overdue' => 0, 'pregnant' => 0];
+    $stats = ['total_active' => 0, 'boar' => 0, 'fattener' => 0, 'sow' => 0, 'piglet' => 0, 'sales_month' => 0.0, 'sales_previous' => 0.0];
     $stats['total_active'] = (int) $pdo->query("SELECT COUNT(*) FROM pigs WHERE status = 'active'")->fetchColumn();
     foreach ($pdo->query("SELECT category, COUNT(*) total FROM pigs WHERE status = 'active' GROUP BY category") as $row) $stats[$row['category']] = (int) $row['total'];
     $stats['sales_month'] = (float) $pdo->query("SELECT COALESCE(SUM(total_amount),0) FROM sales WHERE YEAR(sale_date)=YEAR(CURDATE()) AND MONTH(sale_date)=MONTH(CURDATE())")->fetchColumn();
     $stats['sales_previous'] = (float) $pdo->query("SELECT COALESCE(SUM(total_amount),0) FROM sales WHERE YEAR(sale_date)=YEAR(DATE_SUB(CURDATE(), INTERVAL 1 MONTH)) AND MONTH(sale_date)=MONTH(DATE_SUB(CURDATE(), INTERVAL 1 MONTH))")->fetchColumn();
-    $stats['pregnant'] = (int) $pdo->query("SELECT COUNT(*) FROM sow_records WHERE status='pregnant'")->fetchColumn();
-    $dueDays = (int) $profile['due_soon_days'];
-    $stats['due_soon'] = (int) $pdo->query("SELECT COUNT(*) FROM sow_records WHERE status='pregnant' AND expected_farrowing_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL {$dueDays} DAY)")->fetchColumn();
-    $stats['overdue'] = (int) $pdo->query("SELECT COUNT(*) FROM sow_records WHERE status='pregnant' AND expected_farrowing_date < CURDATE()")->fetchColumn();
     return $stats;
 }

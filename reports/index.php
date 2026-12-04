@@ -11,13 +11,19 @@ $averageWeight = (float) $pdo->query("SELECT COALESCE(AVG(weight), 0) FROM pigs 
 $deadHerd = (int) $pdo->query("SELECT COUNT(*) FROM pigs WHERE status = 'dead'")->fetchColumn();
 $sales30 = $pdo->query("SELECT COUNT(*), COALESCE(SUM(total_amount), 0) FROM sales WHERE sale_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)")->fetch(PDO::FETCH_NUM);
 $breeding = $pdo->query("SELECT status, COUNT(*) total, COALESCE(SUM(piglets_born), 0) piglets FROM sow_records GROUP BY status ORDER BY FIELD(status, 'pregnant', 'farrowed', 'failed')")->fetchAll();
-$population = $pdo->query("SELECT category, COUNT(*) total FROM pigs WHERE status = 'active' GROUP BY category ORDER BY FIELD(category, 'sow', 'fattener', 'boar')")->fetchAll();
+$population = $pdo->query("SELECT category, COUNT(*) total FROM pigs WHERE status = 'active' GROUP BY category ORDER BY FIELD(category, 'sow', 'fattener', 'boar', 'piglet')")->fetchAll();
 $monthly = $pdo->query("SELECT DATE_FORMAT(sale_date, '%Y-%m') month, COUNT(*) sales_count, COALESCE(SUM(total_amount), 0) revenue FROM sales GROUP BY month ORDER BY month DESC LIMIT 12")->fetchAll();
 $dailyEnvironment = $pdo->query("SELECT DATE(recorded_at) reading_date, ROUND(AVG(temperature), 1) temperature, ROUND(AVG(humidity), 1) humidity FROM sensor_logs WHERE recorded_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) GROUP BY reading_date ORDER BY reading_date ASC")->fetchAll();
 $dueSoon = (int) $pdo->query("SELECT COUNT(*) FROM sow_records WHERE status = 'pregnant' AND expected_farrowing_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY)")->fetchColumn();
 $piglets = (int) $pdo->query("SELECT COALESCE(SUM(piglets_born), 0) FROM sow_records WHERE status = 'farrowed'")->fetchColumn();
 $populationLabels = array_map(static fn (array $row): string => ucfirst($row['category']), $population);
 $populationValues = array_map(static fn (array $row): int => (int) $row['total'], $population);
+$populationColors = array_map(static fn (array $row): string => match ($row['category']) {
+    'sow' => '#ad7147',
+    'fattener' => '#657b3b',
+    'boar' => '#b93030',
+    'piglet' => '#5b8d72',
+}, $population);
 $monthlyLabels = array_reverse(array_map(static fn (array $row): string => $row['month'], $monthly));
 $monthlyValues = array_reverse(array_map(static fn (array $row): float => (float) $row['revenue'], $monthly));
 $environmentLabels = array_map(static fn (array $row): string => $row['reading_date'], $dailyEnvironment);
@@ -47,10 +53,10 @@ require __DIR__ . '/../includes/header.php';
 <script>
 const reportTheme = { grid: getComputedStyle(document.documentElement).getPropertyValue('--chart-grid').trim() || '#e9ebef', muted: getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#737982' };
 const labels = <?= json_encode(['population' => $populationLabels, 'months' => $monthlyLabels, 'environment' => $environmentLabels], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-const values = <?= json_encode(['population' => $populationValues, 'revenue' => $monthlyValues, 'temperature' => $temperatureValues, 'humidity' => $humidityValues]) ?>;
+const values = <?= json_encode(['population' => $populationValues, 'populationColors' => $populationColors, 'revenue' => $monthlyValues, 'temperature' => $temperatureValues, 'humidity' => $humidityValues]) ?>;
 const axis = { ticks: { color: reportTheme.muted }, grid: { color: reportTheme.grid } };
 new Chart(document.getElementById('revenue-chart'), { type: 'bar', data: { labels: labels.months, datasets: [{ data: values.revenue, backgroundColor: '#b93030cc', borderRadius: 7 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `₱${Number(c.parsed.y).toLocaleString()}` } } }, scales: { x: { ...axis, grid: { display: false } }, y: axis } } });
-new Chart(document.getElementById('population-chart'), { type: 'doughnut', data: { labels: labels.population, datasets: [{ data: values.population, backgroundColor: ['#ad7147', '#657b3b', '#b93030'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '66%', plugins: { legend: { position: 'bottom', labels: { color: reportTheme.muted, usePointStyle: true, padding: 16 } } } } });
+new Chart(document.getElementById('population-chart'), { type: 'doughnut', data: { labels: labels.population, datasets: [{ data: values.population, backgroundColor: values.populationColors, borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '66%', plugins: { legend: { position: 'bottom', labels: { color: reportTheme.muted, usePointStyle: true, padding: 16 } } } } });
 new Chart(document.getElementById('environment-chart'), { type: 'line', data: { labels: labels.environment, datasets: [{ label: 'Temperature °C', data: values.temperature, borderColor: '#c63a48', backgroundColor: '#c63a4826', fill: true, tension: .35, yAxisID: 'temperature' }, { label: 'Humidity %', data: values.humidity, borderColor: '#3276c4', backgroundColor: '#3276c426', fill: true, tension: .35, yAxisID: 'humidity' }] }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, scales: { x: { ...axis, grid: { display: false } }, temperature: { ...axis, position: 'left', suggestedMin: 0, suggestedMax: 60 }, humidity: { ...axis, position: 'right', suggestedMin: 0, suggestedMax: 100, grid: { drawOnChartArea: false } } } } });
 </script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

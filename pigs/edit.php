@@ -14,7 +14,7 @@ if (!$pig) {
 
 $pageTitle = 'Edit Pig';
 $error = null;
-$categories = ['boar' => 'B', 'fattener' => 'F', 'sow' => 'S'];
+$categories = ['boar' => 'B', 'fattener' => 'F', 'sow' => 'S', 'piglet' => 'P'];
 $category = $_POST['category'] ?? $pig['category'];
 $status = $_POST['status'] ?? $pig['status'];
 $tagNumber = $_POST['tag_number'] ?? '';
@@ -82,7 +82,7 @@ require __DIR__ . '/../includes/header.php';
 const categoryInput = document.getElementById('pig-category');
 const tagPrefix = document.getElementById('tag-prefix');
 const tagNumber = document.getElementById('tag-number');
-const prefixes = { boar: 'B-', fattener: 'F-', sow: 'S-' };
+const prefixes = { boar: 'B-', fattener: 'F-', sow: 'S-', piglet: 'P-' };
 categoryInput.addEventListener('change', () => { tagPrefix.textContent = prefixes[categoryInput.value]; });
 tagNumber.addEventListener('input', event => { event.target.value = event.target.value.replace(/\D/g, ''); });
 document.getElementById('pen-number').addEventListener('input', event => { event.target.value = event.target.value.replace(/\D/g, ''); });

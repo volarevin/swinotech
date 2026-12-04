@@ -2,29 +2,168 @@
 require __DIR__ . '/../includes/auth.php';
 require_login();
 require __DIR__ . '/../includes/db.php';
+require __DIR__ . '/../includes/pig-tags.php';
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     exit('Method not allowed.');
 }
 verify_csrf();
+
 $status = $_POST['new_status'] ?? '';
 $id = (int) ($_POST['sow_record_id'] ?? 0);
-$recordStatement = $pdo->prepare('SELECT status, piglets_born FROM sow_records WHERE sow_record_id = :id');
-$recordStatement->execute(['id' => $id]);
-$recordBefore = $recordStatement->fetch();
 if (!in_array($status, ['farrowed', 'failed'], true)) {
     http_response_code(422);
     exit('Invalid status.');
 }
-$piglets = filter_var($_POST['piglets_born'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-if ($status === 'farrowed' && $piglets === false) {
-    flash('error', 'Enter a number greater than zero before marking the sow as farrowed.');
+
+$piglets = 0;
+$pigletDetails = [];
+$rawWeights = $_POST['piglet_weight'] ?? [];
+$rawPens = $_POST['pen_number'] ?? [];
+$weightInputs = is_array($rawWeights)
+    ? array_map(static fn ($value): string => is_scalar($value) ? trim((string) $value) : '', array_values($rawWeights))
+    : [];
+$penInputs = is_array($rawPens)
+    ? array_map(static fn ($value): string => is_scalar($value) ? trim((string) $value) : '', array_values($rawPens))
+    : [];
+$submittedRowCount = max(count($weightInputs), count($penInputs));
+$rememberPigletRows = static function () use ($weightInputs, $penInputs, $submittedRowCount): void {
+    $rowCount = max(1, min(100, $submittedRowCount));
+    $weights = array_slice($weightInputs, 0, $rowCount);
+    $pens = array_slice($penInputs, 0, $rowCount);
+    while (count($weights) < $rowCount) {
+        $weights[] = '';
+    }
+    while (count($pens) < $rowCount) {
+        $pens[] = '';
+    }
+    $_SESSION['farrowing_piglet_rows'] = ['weights' => $weights, 'pens' => $pens];
+};
+
+if ($status === 'farrowed') {
+    if ($submittedRowCount < 1 || $submittedRowCount > 100) {
+        $rememberPigletRows();
+        flash('error', 'Add between 1 and 100 piglet rows before recording the farrowing outcome.');
+        redirect('sows/edit.php?id=' . $id);
+    }
+    if (count($weightInputs) !== count($penInputs)) {
+        $rememberPigletRows();
+        flash('error', 'Each piglet row must include both a starting weight and a pen number.');
+        redirect('sows/edit.php?id=' . $id);
+    }
+
+    foreach ($weightInputs as $index => $weightInput) {
+        if (!preg_match('/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/D', $weightInput) || (float) $weightInput <= 0 || (float) $weightInput > 99999999.99) {
+            $rememberPigletRows();
+            flash('error', 'Enter a valid starting weight greater than zero, with up to two decimal places, for each piglet.');
+            redirect('sows/edit.php?id=' . $id);
+        }
+
+        $penDigits = preg_replace('/^pen[\s-]*/i', '', $penInputs[$index]);
+        if (!ctype_digit((string) $penDigits) || (int) $penDigits < 1) {
+            $rememberPigletRows();
+            flash('error', 'Enter a valid pen number for each piglet.');
+            redirect('sows/edit.php?id=' . $id);
+        }
+
+        $pigletDetails[] = [
+            'weight' => (float) $weightInput,
+            'pen' => 'Pen ' . (int) $penDigits,
+        ];
+    }
+    $piglets = count($pigletDetails);
+}
+
+try {
+    $pdo->beginTransaction();
+    $recordStatement = $pdo->prepare(
+        'SELECT s.status, s.piglets_born, p.tag_number, p.category
+         FROM sow_records s
+         JOIN pigs p ON p.pig_id = s.pig_id
+         WHERE s.sow_record_id = :id
+         FOR UPDATE'
+    );
+    $recordStatement->execute(['id' => $id]);
+    $recordBefore = $recordStatement->fetch();
+    if (!$recordBefore) {
+        $pdo->rollBack();
+        http_response_code(404);
+        exit('Record not found.');
+    }
+    if ($recordBefore['status'] !== 'pregnant') {
+        $pdo->rollBack();
+        if ($status === 'farrowed') {
+            $rememberPigletRows();
+        }
+        flash('error', 'This breeding record is no longer pregnant; no changes were made.');
+        redirect('sows/edit.php?id=' . $id);
+    }
+    if ($recordBefore['category'] !== 'sow') {
+        $pdo->rollBack();
+        http_response_code(422);
+        exit('The breeding record is not linked to a sow.');
+    }
+
+    if ($status === 'farrowed') {
+        $insertPiglet = $pdo->prepare(
+            "INSERT INTO pigs (tag_number, category, weight, pen_number, status)
+             VALUES (:tag, 'piglet', :weight, :pen, 'active')"
+        );
+        foreach ($pigletDetails as $piglet) {
+            $tag = 'P-' . str_pad((string) next_pig_number($pdo, 'P'), 3, '0', STR_PAD_LEFT);
+            $insertPiglet->execute([
+                'tag' => $tag,
+                'weight' => $piglet['weight'],
+                'pen' => $piglet['pen'],
+            ]);
+        }
+    }
+
+    $update = $pdo->prepare(
+        "UPDATE sow_records
+         SET status = :status, piglets_born = :piglets
+         WHERE sow_record_id = :id AND status = 'pregnant'"
+    );
+    $update->execute([
+        'status' => $status,
+        'piglets' => $status === 'failed' ? 0 : $piglets,
+        'id' => $id,
+    ]);
+    if ($update->rowCount() !== 1) {
+        $pdo->rollBack();
+        if ($status === 'farrowed') {
+            $rememberPigletRows();
+        }
+        flash('error', 'This breeding record changed before it could be saved; no piglet records were created.');
+        redirect('sows/edit.php?id=' . $id);
+    }
+
+    require __DIR__ . '/../includes/audit.php';
+    $statusLabel = $status === 'farrowed' ? "farrowed ({$piglets} piglets)" : $status;
+    audit_log(
+        $pdo,
+        "Marked sow record #{$id} as {$statusLabel}",
+        "Status: {$recordBefore['status']}; Piglets: {$recordBefore['piglets_born']}",
+        'Status: ' . $status . '; Piglets: ' . ($status === 'failed' ? 0 : $piglets)
+    );
+    $pdo->commit();
+} catch (PDOException $exception) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    if ($status === 'farrowed') {
+        $rememberPigletRows();
+    }
+    error_log('Unable to save farrowing outcome: ' . $exception->getMessage());
+    flash('error', 'Unable to save the farrowing outcome and piglet records. No changes were saved.');
     redirect('sows/edit.php?id=' . $id);
 }
-$statement = $pdo->prepare('UPDATE sow_records SET status = :status, piglets_born = :piglets WHERE sow_record_id = :id');
-$statement->execute(['status' => $status, 'piglets' => $status === 'failed' ? 0 : $piglets, 'id' => $id]);
-$statusLabel = $status === 'farrowed' ? "farrowed ({$piglets} piglets)" : $status;
-require __DIR__ . '/../includes/audit.php';
-audit_log($pdo, "Marked sow record #{$id} as {$statusLabel}", $recordBefore ? "Status: {$recordBefore['status']}; Piglets: {$recordBefore['piglets_born']}" : null, "Status: {$status}; Piglets: " . ($status === 'failed' ? 0 : $piglets));
-flash('success', $status === 'farrowed' ? 'Sow marked as farrowed and piglet count saved.' : 'Sow marked as failed.');
+
+flash(
+    'success',
+    $status === 'farrowed'
+        ? "Sow marked as farrowed; {$piglets} piglet records added."
+        : 'Sow marked as failed.'
+);
 redirect('sows/index.php');

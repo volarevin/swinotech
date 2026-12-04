@@ -66,13 +66,50 @@ if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest') {
 }
 require __DIR__ . '/../includes/header.php';
 ?>
-<?php $roleLabel = $roleFilter === 'staff' ? 'Staff only' : ($roleFilter === 'admin' ? 'Admin only' : 'All users'); $nextRole = $roleFilter === '' ? 'staff' : ($roleFilter === 'staff' ? 'admin' : ''); ?>
-<div class="page-heading"><div><p class="eyebrow">Administration · Oversight</p><h2>Audit logs</h2><p>Trace who changed what, with before-and-after context for record updates.</p></div><a class="btn btn-outline-secondary <?= $roleFilter !== '' ? 'active' : '' ?>" href="?role=<?= e($nextRole) ?>&type=<?= urlencode($type) ?>&search=<?= urlencode($search) ?>" data-audit-role-toggle><i data-lucide="filter" aria-hidden="true"></i><?= e($roleLabel) ?></a></div>
-<?php if ($deleteError): ?><div class="alert alert-danger" role="alert"><?= e($deleteError) ?></div><?php endif; ?>
-<form class="filter-bar row g-2 mb-3" method="get" action="index.php" data-audit-filter><input type="hidden" name="role" value="<?= e($roleFilter) ?>"><div class="col-md-6"><label class="visually-hidden" for="audit-search">Search audit logs</label><div class="input-with-icon"><i data-lucide="search" aria-hidden="true"></i><input id="audit-search" class="form-control" name="search" value="<?= e($search) ?>" placeholder="Search user, action, before, or after value" autocomplete="off"></div></div><div class="col-md-4"><label class="visually-hidden" for="audit-type">Audit action type</label><div class="filter-select compact-form-select" data-filter-select><input type="hidden" id="audit-type" name="type" value="<?= e($type) ?>"><button class="filter-select-toggle" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="audit-type-options" data-filter-select-toggle><?= e($type === '' ? 'All actions' : $auditTypes[$type]['label']) ?><i data-lucide="chevron-down" aria-hidden="true"></i></button><div class="filter-select-menu" id="audit-type-options" role="listbox" hidden><button type="button" role="option" aria-selected="<?= $type === '' ? 'true' : 'false' ?>" data-filter-option="">All actions</button><?php foreach ($auditTypes as $key => $auditType): ?><button type="button" role="option" aria-selected="<?= $type === $key ? 'true' : 'false' ?>" data-filter-option="<?= e($key) ?>"><?= e($auditType['label']) ?></button><?php endforeach; ?></div></div></div></form>
-<form method="post" action="index.php?role=<?= urlencode($roleFilter) ?>&type=<?= urlencode($type) ?>&search=<?= urlencode($search) ?>" data-audit-delete-form>
+<?php $roleLabel = $roleFilter === 'staff' ? 'Staff only' : ($roleFilter === 'admin' ? 'Admin only' : 'All users');
+$nextRole = $roleFilter === '' ? 'staff' : ($roleFilter === 'staff' ? 'admin' : ''); ?>
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">Administration · Oversight</p>
+        <h2>Audit logs</h2>
+        <p>Trace who changed what, with before-and-after context for record updates.</p>
+    </div><a class="btn btn-outline-secondary <?= $roleFilter !== '' ? 'active' : '' ?>"
+        href="?role=<?= e($nextRole) ?>&type=<?= urlencode($type) ?>&search=<?= urlencode($search) ?>"
+        data-audit-role-toggle><i data-lucide="filter" aria-hidden="true"></i><?= e($roleLabel) ?></a>
+</div>
+<?php if ($deleteError): ?>
+    <div class="alert alert-danger" role="alert"><?= e($deleteError) ?></div><?php endif; ?>
+<form class="filter-bar row g-2 mb-3" method="get" action="index.php" data-audit-filter><input type="hidden" name="role"
+        value="<?= e($roleFilter) ?>">
+    <div class="col-md-6"><label class="visually-hidden" for="audit-search">Search audit logs</label>
+        <div class="input-with-icon"><i data-lucide="search" aria-hidden="true"></i><input id="audit-search"
+                class="form-control" name="search" value="<?= e($search) ?>"
+                placeholder="Search user, action, before, or after value" autocomplete="off"></div>
+    </div>
+    <div class="col-md-4"><label class="visually-hidden" for="audit-type">Audit action type</label>
+        <div class="filter-select compact-form-select" data-filter-select><input type="hidden" id="audit-type"
+                name="type" value="<?= e($type) ?>"><button class="filter-select-toggle" type="button"
+                aria-haspopup="listbox" aria-expanded="false" aria-controls="audit-type-options"
+                data-filter-select-toggle><?= e($type === '' ? 'All actions' : $auditTypes[$type]['label']) ?><i
+                    data-lucide="chevron-down" aria-hidden="true"></i></button>
+            <div class="filter-select-menu" id="audit-type-options" role="listbox" hidden><button type="button"
+                    role="option" aria-selected="<?= $type === '' ? 'true' : 'false' ?>" data-filter-option="">All
+                    actions</button><?php foreach ($auditTypes as $key => $auditType): ?><button type="button"
+                        role="option" aria-selected="<?= $type === $key ? 'true' : 'false' ?>"
+                        data-filter-option="<?= e($key) ?>"><?= e($auditType['label']) ?></button><?php endforeach; ?></div>
+        </div>
+    </div>
+</form>
+<form method="post"
+    action="index.php?role=<?= urlencode($roleFilter) ?>&type=<?= urlencode($type) ?>&search=<?= urlencode($search) ?>"
+    data-audit-delete-form>
     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-    <div class="audit-toolbar"><label class="select-all-control"><input type="checkbox" data-select-all="audit-log"><span>Select all visible</span></label><button class="btn btn-delete" type="submit" data-confirm-dialog="Delete the selected audit logs?"><i data-lucide="trash-2" aria-hidden="true"></i>Delete selected</button><button class="btn btn-delete" type="submit" name="delete_all" value="1" data-confirm-dialog="Delete every log matching the current filters?"><i data-lucide="trash" aria-hidden="true"></i>Delete all results</button></div>
+    <div class="audit-toolbar"><label class="select-all-control"><input type="checkbox"
+                data-select-all="audit-log"><span>Select all visible</span></label><button class="btn btn-delete"
+            type="submit" data-confirm-dialog="Delete the selected audit logs?"><i data-lucide="trash-2"
+                aria-hidden="true"></i>Delete selected</button><button class="btn btn-delete" type="submit"
+            name="delete_all" value="1" data-confirm-dialog="Delete every log matching the current filters?"><i
+                data-lucide="trash" aria-hidden="true"></i>Delete all results</button></div>
     <div id="audit-results"><?php require __DIR__ . '/_results.php'; ?></div>
 </form>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

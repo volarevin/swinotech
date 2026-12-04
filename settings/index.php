@@ -3,6 +3,7 @@ require __DIR__ . '/../includes/auth.php';
 require_role('admin');
 require __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/dashboard-data.php';
+require_once __DIR__ . '/../includes/sensor-device-status.php';
 
 $pageTitle = 'Settings';
 $profile = dashboard_profile($pdo);
@@ -14,6 +15,20 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS device_settings (
 ) ENGINE=InnoDB");
 $deviceStatement = $pdo->query('SELECT device_name, device_token FROM device_settings WHERE setting_id = 1');
 $device = $deviceStatement->fetch() ?: ['device_name' => '', 'device_token' => ''];
+$pairedDeviceName = trim((string) $device['device_token']) !== '' ? (string) $device['device_name'] : null;
+$presenceReading = null;
+if ($pairedDeviceName !== null) {
+    $presenceStatement = $pdo->prepare(
+        'SELECT device_id, recorded_at, TIMESTAMPDIFF(SECOND, recorded_at, CURRENT_TIMESTAMP) AS seconds_since_last_reading
+         FROM sensor_logs
+         WHERE device_id = :device_name
+         ORDER BY recorded_at DESC, log_id DESC
+         LIMIT 1'
+    );
+    $presenceStatement->execute(['device_name' => $pairedDeviceName]);
+    $presenceReading = $presenceStatement->fetch() ?: null;
+}
+$devicePresence = sensor_device_status($presenceReading, $pairedDeviceName);
 $currentUser = ['username' => (string) ($_SESSION['username'] ?? '')];
 $profileError = null;
 $credentialError = null;
@@ -21,7 +36,16 @@ $deviceError = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
-    if (($_POST['action'] ?? '') === 'device_pair') {
+    if (($_POST['action'] ?? '') === 'device_unpair') {
+        try {
+            $pdo->exec('DELETE FROM device_settings WHERE setting_id = 1');
+            flash('success', 'Device unpaired. It can no longer submit readings until it is paired again.');
+            redirect('settings/index.php');
+        } catch (PDOException $exception) {
+            error_log('SwinoTech device unpairing failed: ' . $exception->getMessage());
+            $deviceError = 'Unable to unpair the device.';
+        }
+    } elseif (($_POST['action'] ?? '') === 'device_pair') {
         $deviceName = trim((string) ($_POST['device_name'] ?? ''));
         if ($deviceName === '' || strlen($deviceName) > 100) {
             $deviceError = 'Device name is required and must be 100 characters or fewer.';
@@ -30,9 +54,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $deviceToken = bin2hex(random_bytes(24));
                 $statement = $pdo->prepare('INSERT INTO device_settings (setting_id, device_name, device_token) VALUES (1, :device_name, :device_token) ON DUPLICATE KEY UPDATE device_name = VALUES(device_name), device_token = VALUES(device_token)');
                 $statement->execute(['device_name' => $deviceName, 'device_token' => $deviceToken]);
-                flash('success', 'Device paired. Copy this token into the device configuration now: ' . $deviceToken);
+                flash('success', 'Device paired. Copy the displayed token into the device configuration.');
                 redirect('settings/index.php');
-            } catch (PDOException | RandomException $exception) {
+            } catch (PDOException | \Random\RandomException $exception) {
                 error_log('SwinoTech device pairing failed: ' . $exception->getMessage());
                 $deviceError = 'Unable to pair the device.';
             }
@@ -168,6 +192,130 @@ require __DIR__ . '/../includes/header.php';
                 </form>
             </div>
         </div>
-    <div class="col-12"><div class="card"><div class="settings-card-heading"><h3 class="section-title">Device integration</h3><span class="metric-icon metric-success"><i data-lucide="cpu" aria-hidden="true"></i></span></div><div class="section-note mb-3">Pair a device with a generated token, then configure the device to send readings to the sensor API.</div><form method="post" class="row g-3"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><div class="col-md-5"><label class="form-label">Device name<input class="form-control" name="device_name" maxlength="100" required value="<?= e($device['device_name']) ?>"></label></div><div class="col-md-7"><label class="form-label">Pairing token<input class="form-control" type="password" name="device_token" maxlength="255" pattern="[A-Za-z0-9._:-]*" value="<?= e($device['device_token']) ?>"></label></div><div class="col-12"><div class="form-text">The token is stored in the database and must be sent in the <code>X-Device-Token</code> header to <code>/SwinoTech/api/sensor-data.php</code>. Use Pair device to rotate it.</div></div><div class="col-12 d-flex flex-wrap gap-2"><button class="btn btn-danger primary-action" type="submit" name="action" value="device">Save device settings</button><button class="btn btn-outline-secondary" type="submit" name="action" value="device_pair">Pair / rotate device token</button></div></form></div></div>
+    <div class="col-12">
+        <div class="card">
+            <div class="settings-card-heading"><h3 class="section-title">Device integration</h3><span class="metric-icon metric-success"><i data-lucide="cpu" aria-hidden="true"></i></span></div>
+            <div class="section-note mb-3">A saved token means the device is paired, not necessarily online. Online status requires a report from this device within the last <?= SENSOR_DEVICE_OFFLINE_AFTER_SECONDS ?> seconds; it is inferred from sensor readings rather than a direct network ping.</div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="chip <?= $devicePresence['paired'] ? 'chip-success' : 'chip-neutral' ?>" id="settings-device-pair-status"><?= $devicePresence['paired'] ? 'Paired' : 'Not paired' ?></span>
+                <span class="chip <?= $devicePresence['online'] ? 'chip-success' : 'chip-danger' ?>" id="settings-device-connection-status"><?= $devicePresence['online'] ? 'Online' : 'Offline' ?></span>
+            </div>
+            <div class="section-note mb-3" id="settings-device-last-seen"><?= $devicePresence['last_seen'] ? 'Last paired-device report: ' . e($devicePresence['last_seen']) : 'No report received from the paired device.' ?></div>
+            <form id="device-settings-form" method="post" class="row g-3">
+                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                <div class="col-md-5"><label class="form-label" for="device-name">Device name</label><input class="form-control" id="device-name" name="device_name" maxlength="100" required value="<?= e($device['device_name']) ?>"></div>
+                <div class="col-md-7">
+                    <label class="form-label" for="device-token">Pairing token</label>
+                    <div class="input-group">
+                        <input class="form-control" id="device-token" name="device_token" type="text" maxlength="255" pattern="[A-Za-z0-9._:-]*" value="<?= e($device['device_token']) ?>" aria-describedby="device-token-help device-token-copy-status">
+                        <button class="btn btn-outline-secondary" type="button" id="copy-device-token">Copy token</button>
+                        <button class="btn btn-outline-secondary" type="submit" name="action" value="device_pair">Pair / rotate</button>
+                    </div>
+                    <div class="form-text" id="device-token-help">The token is shown for copying and sent in the <code>X-Device-Token</code> header to <code>/SwinoTech/api/sensor-data.php</code>.</div>
+                    <div class="form-text" id="device-token-copy-status" role="status" aria-live="polite"></div>
+                </div>
+            </form>
+            <?php if ($devicePresence['paired']): ?>
+                <form id="device-unpair-form" method="post" aria-label="Unpair device">
+                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                    <input type="hidden" name="action" value="device_unpair">
+                </form>
+            <?php endif; ?>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <button class="btn btn-danger primary-action" type="submit" form="device-settings-form" name="action" value="device">Save device settings</button>
+                <?php if ($devicePresence['paired']): ?>
+                    <button class="btn btn-danger primary-action" type="submit" form="device-unpair-form" data-confirm-dialog="Unpair this device? It will no longer be able to submit readings.">Unpair device</button>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
 </div>
+<script>
+const tokenInput = document.getElementById('device-token');
+const copyTokenButton = document.getElementById('copy-device-token');
+const copyTokenStatus = document.getElementById('device-token-copy-status');
+copyTokenButton.addEventListener('click', async () => {
+    if (tokenInput.value === '') {
+        copyTokenStatus.textContent = 'There is no pairing token to copy.';
+        return;
+    }
+    try {
+        await navigator.clipboard.writeText(tokenInput.value);
+        copyTokenStatus.textContent = 'Pairing token copied.';
+    } catch (error) {
+        console.error('Unable to copy the device token:', error);
+        copyTokenStatus.textContent = 'Copy failed. Select the token and copy it manually.';
+        tokenInput.focus();
+        tokenInput.select();
+    }
+});
+
+const pairStatus = document.getElementById('settings-device-pair-status');
+const connectionStatus = document.getElementById('settings-device-connection-status');
+const lastSeenStatus = document.getElementById('settings-device-last-seen');
+let secondsSincePairedDeviceReading = <?= json_encode($devicePresence['age_seconds']) ?>;
+let pairedDeviceIsConfigured = <?= json_encode($devicePresence['paired']) ?>;
+let pairedDeviceHasReported = <?= json_encode($devicePresence['reading_matches_device']) ?>;
+let pairedDeviceReportedAt = <?= json_encode($devicePresence['last_seen']) ?>;
+let statusUnavailable = false;
+let statusTimer = null;
+let statusRequestInProgress = false;
+function renderDeviceStatus() {
+    if (statusUnavailable) {
+        connectionStatus.textContent = 'Unavailable';
+        connectionStatus.className = 'chip chip-neutral';
+        lastSeenStatus.textContent = 'Unable to check the latest device report.';
+        return;
+    }
+    const isOnline = pairedDeviceIsConfigured
+        && pairedDeviceHasReported
+        && secondsSincePairedDeviceReading !== null
+        && secondsSincePairedDeviceReading >= 0
+        && secondsSincePairedDeviceReading <= <?= SENSOR_DEVICE_OFFLINE_AFTER_SECONDS ?>;
+    pairStatus.textContent = pairedDeviceIsConfigured ? 'Paired' : 'Not paired';
+    pairStatus.className = `chip ${pairedDeviceIsConfigured ? 'chip-success' : 'chip-neutral'}`;
+    connectionStatus.textContent = isOnline ? 'Online' : 'Offline';
+    connectionStatus.className = `chip ${isOnline ? 'chip-success' : 'chip-danger'}`;
+    lastSeenStatus.textContent = pairedDeviceReportedAt
+        ? `Last paired-device report: ${pairedDeviceReportedAt}`
+        : 'No report received from the paired device.';
+}
+async function refreshDeviceStatus() {
+    if (document.hidden || statusRequestInProgress) return;
+    statusRequestInProgress = true;
+    try {
+        const response = await fetch('/SwinoTech/api/sensor-data.php');
+        if (!response.ok) throw new Error(`Sensor request failed with status ${response.status}`);
+        const reading = await response.json();
+        statusUnavailable = false;
+        pairedDeviceIsConfigured = reading.device_paired === true;
+        pairedDeviceHasReported = reading.device_reading_matches === true;
+        secondsSincePairedDeviceReading = reading.device_age_seconds === null ? null : Number(reading.device_age_seconds);
+        pairedDeviceReportedAt = reading.device_last_seen;
+        renderDeviceStatus();
+    } catch (error) {
+        console.error('Unable to refresh device status:', error);
+        statusUnavailable = true;
+        renderDeviceStatus();
+    } finally {
+        statusRequestInProgress = false;
+        if (!document.hidden) statusTimer = window.setTimeout(refreshDeviceStatus, 10000);
+    }
+}
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden && statusTimer !== null) {
+        window.clearTimeout(statusTimer);
+        statusTimer = null;
+    } else if (!document.hidden && statusTimer === null) {
+        refreshDeviceStatus();
+    }
+});
+window.setInterval(() => {
+    if (secondsSincePairedDeviceReading !== null) {
+        secondsSincePairedDeviceReading += 1;
+        renderDeviceStatus();
+    }
+}, 1000);
+statusTimer = window.setTimeout(refreshDeviceStatus, 10000);
+</script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

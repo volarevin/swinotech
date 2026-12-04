@@ -117,13 +117,32 @@ INSERT INTO `farm_profile` (`profile_id`, `farm_name`, `owner_name`, `location`,
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `monitoring_settings`
+--
+
+CREATE TABLE `monitoring_settings` (
+  `setting_id` tinyint UNSIGNED NOT NULL,
+  `refresh_interval_seconds` smallint UNSIGNED NOT NULL DEFAULT '10',
+  PRIMARY KEY (`setting_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `monitoring_settings`
+--
+
+INSERT INTO `monitoring_settings` (`setting_id`, `refresh_interval_seconds`) VALUES
+(1, 10);
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `pigs`
 --
 
 CREATE TABLE `pigs` (
   `pig_id` int UNSIGNED NOT NULL,
   `tag_number` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `category` enum('boar','fattener','sow') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `category` enum('boar','fattener','sow','piglet') COLLATE utf8mb4_unicode_ci NOT NULL,
   `weight` decimal(10,2) NOT NULL,
   `pen_number` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `status` enum('active','sold','dead') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'active',

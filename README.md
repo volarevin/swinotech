@@ -12,6 +12,12 @@ SwinoTech is a PHP/MySQL piggery management system for tracking pigs, sows, sale
 
    `http://localhost/SwinoTech/login.php`
 
+## Existing database upgrade
+
+For an existing installation, run `database/add-piglet-category.sql` against the `swinotech` database before using piglet inventory or farrowing records, and run `database/add-monitoring-settings.sql` to add the saved Monitoring page refresh interval. Fresh installations should import the updated `swinotech.sql` dump. Historical farrowing counts remain in breeding records; individual inventory records are created for future farrowings, since older records do not contain piglet weights.
+
+The Monitoring page refresh interval controls how often the browser fetches the latest saved sensor reading; it does not change the ESP32's own sampling or transmission frequency. Administrators can set 5 seconds to 60 minutes. Device pairing and unpairing are managed in Admin Settings. Paired-device presence is inferred from its latest sensor report: the UI shows Online only when the paired device has reported within the last 60 seconds. This is a freshness check, not a direct network ping.
+
 #Admin Credentials
    user: admin67
    pass: admin123
