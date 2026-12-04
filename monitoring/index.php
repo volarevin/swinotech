@@ -182,15 +182,9 @@ if (refreshIntervalUnitInput) {
 let secondsSincePairedDeviceReading = <?= json_encode($devicePresence['age_seconds']) ?>;
 let pairedDeviceIsConfigured = <?= json_encode($devicePresence['paired']) ?>;
 let pairedDeviceHasReported = <?= json_encode($devicePresence['reading_matches_device']) ?>;
-let presenceUnavailable = false;
 function renderDeviceStatus() {
     const status = document.getElementById('monitor-device-status');
     const lastSeen = document.getElementById('monitor-last-seen');
-    if (presenceUnavailable) {
-        status.textContent = 'Unavailable';
-        status.className = 'chip chip-neutral';
-        return;
-    }
     const online = pairedDeviceIsConfigured
         && pairedDeviceHasReported
         && secondsSincePairedDeviceReading !== null
@@ -205,57 +199,17 @@ function renderDeviceStatus() {
     }
 }
 let pairedDeviceReportedAt = <?= json_encode($devicePresence['last_seen']) ?>;
-async function refresh() {
-    const response = await fetch('/SwinoTech/api/sensor-data.php');
-    if (!response.ok) throw new Error(`Sensor request failed with status ${response.status}`);
-    const reading = await response.json();
-    window.dispatchEvent(new CustomEvent('swinotech:sensor-status', { detail: reading }));
-    presenceUnavailable = false;
-    pairedDeviceIsConfigured = reading.device_paired === true;
-    pairedDeviceHasReported = reading.device_reading_matches === true;
-    secondsSincePairedDeviceReading = reading.device_age_seconds === null ? null : Number(reading.device_age_seconds);
-    pairedDeviceReportedAt = reading.device_last_seen;
-    renderDeviceStatus();
-    if (reading.temperature === null) return;
-    document.getElementById('monitor-temp').textContent = `${reading.temperature} °C`;
-    document.getElementById('monitor-humidity').textContent = `${reading.humidity} %`;
-    document.getElementById('monitor-temp-bar').style.width = `${Math.min(100, Math.max(0, (Number(reading.temperature) / 60) * 100))}%`;
-    document.getElementById('monitor-humid-bar').style.width = `${Math.min(100, Math.max(0, Number(reading.humidity)))}%`;
-    const alertStatus = reading.alert
-        ? (Number(reading.temperature) > Number(reading.heat_threshold) ? 'Heat stress' : reading.humidity_status)
-        : 'Safe';
-    const alertElement = document.getElementById('monitor-alert-status');
-    alertElement.textContent = alertStatus;
-    alertElement.className = `chip ${alertStatus === 'Safe' ? 'chip-success' : 'chip-warning'}`;
-}
 const refreshIntervalMs = <?= json_encode($refreshIntervalSeconds * 1000) ?>;
 let refreshTimer = null;
-let refreshInProgress = false;
 function scheduleRefresh() {
     if (refreshTimer !== null) {
         window.clearTimeout(refreshTimer);
         refreshTimer = null;
     }
-    if (!document.hidden && !refreshInProgress) {
+    if (!document.hidden) {
         refreshTimer = window.setTimeout(() => {
-            refreshTimer = null;
-            pollAndSchedule();
+            window.location.reload();
         }, refreshIntervalMs);
-    }
-}
-async function pollAndSchedule() {
-    if (refreshInProgress) return;
-    refreshInProgress = true;
-    try {
-        await refresh();
-    } catch (error) {
-        console.error('Unable to refresh monitoring data:', error);
-        window.dispatchEvent(new CustomEvent('swinotech:sensor-status-error'));
-        presenceUnavailable = true;
-        renderDeviceStatus();
-    } finally {
-        refreshInProgress = false;
-        scheduleRefresh();
     }
 }
 document.addEventListener('visibilitychange', scheduleRefresh);
