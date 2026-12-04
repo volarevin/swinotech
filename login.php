@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Sign in · SwinoTech</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -78,12 +78,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <label class="form-label fw-semibold" for="username">Username</label>
                         <input class="form-control form-control-lg" type="text" id="username" name="username"
                                value="<?= htmlspecialchars($username ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                               autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+                               autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
+                               enterkeyhint="next" required autofocus>
                     </div>
                     <div class="mb-4">
                         <label class="form-label fw-semibold" for="password">Password</label>
                         <input class="form-control form-control-lg" type="password" id="password" name="password"
-                               autocomplete="current-password" required>
+                               autocomplete="current-password" enterkeyhint="done" required>
                     </div>
                     <button class="btn btn-danger btn-lg w-100" type="submit">Sign in <i data-lucide="arrow-right" aria-hidden="true"></i></button>
                 </form>

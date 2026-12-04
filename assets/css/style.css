@@ -370,3 +370,69 @@ input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(24%) sepi
 .account-menu-link--danger svg { color: var(--danger); }
 .account-menu-link--danger:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, var(--surface)); }
 @media (max-width: 640px) { .account-dropdown { right: 12px; width: min(280px, calc(100vw - 24px)); } }
+@media (max-width: 640px) {
+  .login-page {
+    min-height: 100dvh;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .login-brand {
+    align-items: flex-start;
+    padding-block: max(18px, env(safe-area-inset-top, 0px)) 16px;
+    padding-inline-start: max(20px, env(safe-area-inset-left, 0px));
+    padding-inline-end: max(20px, env(safe-area-inset-right, 0px));
+  }
+  .login-brand .brand-mark {
+    flex-basis: 48px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+  }
+  .login-brand .brand-mark img {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+  }
+  .login-brand .brand strong {
+    font-size: 20px;
+  }
+  .login-form-wrap {
+    place-items: start center;
+    padding: calc(68px + env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+  }
+  .login-theme-toggle {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    right: max(14px, env(safe-area-inset-right, 0px));
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .login-card {
+    width: min(100%, 440px);
+    padding: clamp(22px, 6vw, 28px);
+    border-radius: 20px;
+    box-shadow: 0 18px 42px -30px var(--shadow);
+  }
+  .login-card h1 {
+    font-size: clamp(1.5rem, 6vw, 1.8rem);
+    line-height: 1.15;
+  }
+  .login-card .form-control {
+    min-height: 52px;
+    font-size: max(1rem, 1em);
+  }
+  .login-card .btn {
+    min-height: 52px;
+  }
+}
+@media (max-width: 380px) {
+  .login-brand {
+    padding-inline-start: max(16px, env(safe-area-inset-left, 0px));
+    padding-inline-end: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .login-form-wrap {
+    padding-inline-start: max(14px, env(safe-area-inset-left, 0px));
+    padding-inline-end: max(14px, env(safe-area-inset-right, 0px));
+  }
+  .login-card {
+    padding: 20px 16px;
+  }
+}
