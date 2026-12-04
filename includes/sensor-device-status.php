@@ -24,3 +24,20 @@ function sensor_device_status(?array $reading, ?string $pairedDeviceName): array
         'last_seen' => $reading['recorded_at'] ?? null,
     ];
 }
+
+function sensor_recent_high_readings_count(PDO $pdo, float $heatThreshold): int
+{
+    $statement = $pdo->prepare(
+        'SELECT COUNT(*)
+         FROM (
+             SELECT temperature, humidity
+             FROM sensor_logs
+             ORDER BY recorded_at DESC, log_id DESC
+             LIMIT 50
+         ) recent_readings
+         WHERE temperature > :heat_threshold OR humidity > 80'
+    );
+    $statement->execute(['heat_threshold' => $heatThreshold]);
+
+    return (int) $statement->fetchColumn();
+}

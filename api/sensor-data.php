@@ -23,6 +23,7 @@ if ($method === 'GET') {
     $heatThresholdValue = $pdo->query('SELECT heat_threshold FROM farm_profile WHERE profile_id = 1')->fetchColumn();
     $heatThreshold = $heatThresholdValue === false ? 32.0 : (float) $heatThresholdValue;
     $reading = $pdo->query('SELECT temperature, humidity, recorded_at FROM sensor_logs ORDER BY recorded_at DESC, log_id DESC LIMIT 1')->fetch() ?: null;
+    $highReadingsCount = sensor_recent_high_readings_count($pdo, $heatThreshold);
     $deviceSettings = $pdo->query('SELECT device_name, device_token FROM device_settings WHERE setting_id = 1')->fetch() ?: null;
     $pairedDeviceName = $deviceSettings && trim((string) $deviceSettings['device_token']) !== ''
         ? (string) $deviceSettings['device_name']
@@ -48,6 +49,7 @@ if ($method === 'GET') {
         'alert' => false,
         'humidity_alert' => false,
         'humidity_status' => 'unknown',
+        'high_readings_count' => $highReadingsCount,
         'device_paired' => $deviceStatus['paired'],
         'device_online' => $deviceStatus['online'],
         'device_reading_matches' => $deviceStatus['reading_matches_device'],

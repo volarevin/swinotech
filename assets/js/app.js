@@ -713,3 +713,157 @@ document.querySelectorAll('button, .btn, .icon-button, .sidebar-nav a, .mobile-n
   element.addEventListener('pointerup', () => element.classList.remove('is-pressed'));
   element.addEventListener('pointerleave', () => element.classList.remove('is-pressed'));
 });
+
+const systemNotice = document.querySelector('[data-system-notice]');
+if (systemNotice) {
+  const noticeViewport = systemNotice.querySelector('.system-notice-viewport');
+  const noticeTrack = systemNotice.querySelector('.system-notice-track');
+  const noticeMessage = systemNotice.querySelector('[data-system-notice-message]');
+  const motionPreference = window.matchMedia('(prefers-reduced-motion: no-preference)');
+  const offlineAfterSeconds = Number(systemNotice.dataset.offlineAfterSeconds);
+  const canPair = systemNotice.dataset.canPair === 'true';
+  let paired = systemNotice.dataset.paired === 'true';
+  let readingMatches = systemNotice.dataset.readingMatches === 'true';
+  let ageSeconds = systemNotice.dataset.ageSeconds === '' ? null : Number(systemNotice.dataset.ageSeconds);
+  let lastSeen = systemNotice.dataset.lastSeen || null;
+  let highReadingsCount = Number(systemNotice.dataset.highReadingCount);
+  let statusUnavailable = false;
+  let statusRequestInProgress = false;
+  let statusTimer = null;
+  let lastAgeUpdate = Date.now();
+  let renderedMessage = '';
+  let resizeTimer = null;
+
+  const setMotion = (isMoving) => {
+    systemNotice.dataset.moving = String(isMoving);
+  };
+
+  const updateTicker = (message) => {
+    const item = document.createElement('span');
+    item.className = 'system-notice-copy';
+    item.textContent = message;
+    noticeTrack.replaceChildren(item);
+    const itemWidth = item.getBoundingClientRect().width;
+    if (itemWidth <= 0) return;
+    const copies = Math.max(2, Math.ceil(noticeViewport.clientWidth / itemWidth) + 1);
+    for (let index = 1; index < copies; index += 1) {
+      noticeTrack.append(item.cloneNode(true));
+    }
+    noticeTrack.style.setProperty('--system-notice-distance', `${-itemWidth}px`);
+    noticeTrack.style.setProperty('--system-notice-duration', `${Math.max(18, itemWidth / 24)}s`);
+    noticeTrack.style.animation = 'none';
+    void noticeTrack.offsetHeight;
+    noticeTrack.style.removeProperty('animation');
+  };
+
+  const deviceIsOnline = () => paired
+    && readingMatches
+    && ageSeconds !== null
+    && ageSeconds >= 0
+    && ageSeconds <= offlineAfterSeconds;
+
+  const getMessage = () => {
+    if (statusUnavailable) return 'Sensor status is unavailable. Please check the Monitoring page.';
+    let message;
+    if (!paired) {
+      message = canPair
+        ? 'Sensor device is not paired. Please pair it in Settings.'
+        : 'Sensor device is not paired. Please ask an administrator to pair it in Settings.';
+    } else if (!deviceIsOnline()) {
+      message = lastSeen
+        ? `Sensor device is offline. Last report: ${lastSeen}.`
+        : 'Sensor device is offline. No report has been received.';
+    } else if (highReadingsCount > 0) {
+      return `High readings detected: ${highReadingsCount} in the latest 50 sensor readings.`;
+    } else {
+      return 'System safe: device online and no high readings in the latest 50 sensor readings.';
+    }
+    if (highReadingsCount > 0) {
+      message += ` ${highReadingsCount} high readings detected in the latest 50 sensor readings.`;
+    }
+    return message;
+  };
+
+  const renderNotice = () => {
+    const isAlert = statusUnavailable || !paired || !deviceIsOnline() || highReadingsCount > 0;
+    systemNotice.classList.toggle('system-notice--alert', isAlert);
+    systemNotice.classList.toggle('system-notice--safe', !isAlert);
+    const message = getMessage();
+    if (message === renderedMessage) return;
+    renderedMessage = message;
+    if (noticeMessage.textContent !== message) noticeMessage.textContent = message;
+    updateTicker(message);
+  };
+
+  const pollSystemNotice = async () => {
+    if (document.hidden || statusRequestInProgress) return;
+    statusRequestInProgress = true;
+    try {
+      const response = await fetch(systemNotice.dataset.endpoint, {
+        cache: 'no-store',
+        headers: { Accept: 'application/json' }
+      });
+      if (!response.ok) throw new Error(`Sensor status request failed (${response.status})`);
+      const data = await response.json();
+      const nextAge = data.device_age_seconds;
+      if (
+        typeof data.device_paired !== 'boolean'
+        || typeof data.device_reading_matches !== 'boolean'
+        || !Number.isInteger(data.high_readings_count)
+        || data.high_readings_count < 0
+        || (nextAge !== null && !Number.isFinite(Number(nextAge)))
+        || (data.device_last_seen !== null && typeof data.device_last_seen !== 'string')
+      ) {
+        throw new Error('Sensor status response has an invalid shape.');
+      }
+      paired = data.device_paired;
+      readingMatches = data.device_reading_matches;
+      ageSeconds = nextAge === null ? null : Number(nextAge);
+      lastSeen = data.device_last_seen;
+      highReadingsCount = data.high_readings_count;
+      lastAgeUpdate = Date.now();
+      statusUnavailable = false;
+      renderNotice();
+    } catch (error) {
+      console.error('Unable to refresh the system notice:', error);
+      statusUnavailable = true;
+      renderNotice();
+    } finally {
+      statusRequestInProgress = false;
+      if (!document.hidden) statusTimer = window.setTimeout(pollSystemNotice, 15000);
+    }
+  };
+
+  systemNotice.classList.add('is-enhanced');
+  setMotion(motionPreference.matches);
+  renderNotice();
+  motionPreference.addEventListener?.('change', (event) => setMotion(event.matches));
+  window.addEventListener('resize', () => {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => updateTicker(renderedMessage), 120);
+  }, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && statusTimer !== null) {
+      window.clearTimeout(statusTimer);
+      statusTimer = null;
+    } else if (!document.hidden && statusTimer === null) {
+      pollSystemNotice();
+    }
+  });
+  window.setInterval(() => {
+    if (document.hidden) {
+      lastAgeUpdate = Date.now();
+      return;
+    }
+    if (ageSeconds !== null) {
+      const now = Date.now();
+      const elapsedSeconds = Math.floor((now - lastAgeUpdate) / 1000);
+      if (elapsedSeconds > 0) {
+        ageSeconds += elapsedSeconds;
+        lastAgeUpdate += elapsedSeconds * 1000;
+        renderNotice();
+      }
+    }
+  }, 1000);
+  statusTimer = window.setTimeout(pollSystemNotice, 15000);
+}

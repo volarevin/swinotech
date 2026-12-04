@@ -23,9 +23,12 @@ $currentSection = str_contains($currentPath, '/') ? strstr($currentPath, '/', tr
 $isDashboard = basename($currentPath) === 'dashboard.php';
 $headerAlerts = [];
 $calendarEvents = [];
+$systemNotice = null;
 if (isset($pdo)) {
     require_once __DIR__ . '/dashboard-data.php';
-    $headerAlerts = dashboard_notifications($pdo, dashboard_profile($pdo), $role);
+    require_once __DIR__ . '/sensor-device-status.php';
+    $headerFarmProfile = dashboard_profile($pdo);
+    $headerAlerts = dashboard_notifications($pdo, $headerFarmProfile, $role);
     $calendarEvents = $pdo->query("SELECT s.sow_record_id, p.tag_number, s.expected_farrowing_date
         FROM sow_records s JOIN pigs p ON p.pig_id = s.pig_id
         WHERE s.status = 'pregnant' AND s.expected_farrowing_date IS NOT NULL
@@ -34,6 +37,56 @@ if (isset($pdo)) {
         $calendarEvent['edit_href'] = BASE_URL . '/sows/edit.php?id=' . (int) $calendarEvent['sow_record_id'];
     }
     unset($calendarEvent);
+
+    $deviceSettings = $pdo->query('SELECT device_name, device_token FROM device_settings WHERE setting_id = 1')->fetch() ?: null;
+    $pairedDeviceName = $deviceSettings && trim((string) $deviceSettings['device_token']) !== ''
+        ? (string) $deviceSettings['device_name']
+        : null;
+    $presenceReading = null;
+    if ($pairedDeviceName !== null) {
+        $presenceStatement = $pdo->prepare(
+            'SELECT device_id, recorded_at, TIMESTAMPDIFF(SECOND, recorded_at, CURRENT_TIMESTAMP) AS seconds_since_last_reading
+             FROM sensor_logs
+             WHERE device_id = :device_name
+             ORDER BY recorded_at DESC, log_id DESC
+             LIMIT 1'
+        );
+        $presenceStatement->execute(['device_name' => $pairedDeviceName]);
+        $presenceReading = $presenceStatement->fetch() ?: null;
+    }
+    $devicePresence = sensor_device_status($presenceReading, $pairedDeviceName);
+
+    $highReadingsCount = sensor_recent_high_readings_count($pdo, (float) $headerFarmProfile['heat_threshold']);
+
+    $systemNotice = [
+        'state' => !$devicePresence['paired'] || !$devicePresence['online'] || $highReadingsCount > 0 ? 'alert' : 'safe',
+        'paired' => $devicePresence['paired'],
+        'online' => $devicePresence['online'],
+        'reading_matches' => $devicePresence['reading_matches_device'],
+        'age_seconds' => $devicePresence['age_seconds'],
+        'last_seen' => $devicePresence['last_seen'],
+        'high_readings_count' => $highReadingsCount,
+        'can_pair' => $role === 'admin',
+        'endpoint' => BASE_URL . '/api/sensor-data.php',
+    ];
+    if (!$devicePresence['paired']) {
+        $noticeMessage = $role === 'admin'
+            ? 'Sensor device is not paired. Please pair it in Settings.'
+            : 'Sensor device is not paired. Please ask an administrator to pair it in Settings.';
+    } elseif (!$devicePresence['online']) {
+        $lastReport = $devicePresence['last_seen']
+            ? date('M j, g:i a', strtotime((string) $devicePresence['last_seen']))
+            : 'no report received';
+        $noticeMessage = 'Sensor device is offline. Last report: ' . $lastReport . '.';
+    } elseif ($highReadingsCount > 0) {
+        $noticeMessage = 'High readings detected: ' . $highReadingsCount . ' in the latest 50 sensor readings.';
+    } else {
+        $noticeMessage = 'System safe: device online and no high readings in the latest 50 sensor readings.';
+    }
+    if ($highReadingsCount > 0 && (!$devicePresence['paired'] || !$devicePresence['online'])) {
+        $noticeMessage .= ' ' . $highReadingsCount . ' high readings detected in the latest 50 sensor readings.';
+    }
+    $systemNotice['message'] = $noticeMessage;
 }
 ?>
 <!doctype html>
@@ -101,5 +154,31 @@ if (isset($pdo)) {
             <button class="theme-toggle icon-button" type="button" aria-label="Toggle dark mode" aria-pressed="false" data-theme-toggle><i data-lucide="moon" aria-hidden="true"></i><span class="visually-hidden" data-theme-label>Enable dark mode</span></button>
             <div class="account-control"><button class="icon-button account-toggle" type="button" aria-label="Open user menu" aria-expanded="false" data-account-toggle><i data-lucide="user-round" aria-hidden="true"></i></button><div class="account-dropdown" data-account-menu hidden><div class="account-identity"><span class="avatar"><?= e(strtoupper(substr($_SESSION['username'] ?? 'U', 0, 1))) ?></span><span><strong><?= e($_SESSION['username'] ?? 'User') ?></strong><small><i data-lucide="shield-check" aria-hidden="true"></i><?= e(ucfirst($role)) ?></small></span></div><a href="<?= BASE_URL ?>/logout.php" class="logout-link"><i data-lucide="log-out" aria-hidden="true"></i><span>Logout</span></a></div></div>
         </header>
+        <?php if ($systemNotice): ?>
+            <div class="system-notice-shell">
+                <section
+                    class="system-notice system-notice--<?= e($systemNotice['state']) ?>"
+                    data-system-notice
+                    tabindex="0"
+                    aria-label="Sensor status banner. Hover, focus, or press and hold to pause scrolling."
+                    data-endpoint="<?= e($systemNotice['endpoint']) ?>"
+                    data-can-pair="<?= $systemNotice['can_pair'] ? 'true' : 'false' ?>"
+                    data-paired="<?= $systemNotice['paired'] ? 'true' : 'false' ?>"
+                    data-reading-matches="<?= $systemNotice['reading_matches'] ? 'true' : 'false' ?>"
+                    data-age-seconds="<?= e($systemNotice['age_seconds'] ?? '') ?>"
+                    data-last-seen="<?= e($systemNotice['last_seen'] ?? '') ?>"
+                    data-high-reading-count="<?= e($systemNotice['high_readings_count']) ?>"
+                    data-offline-after-seconds="<?= SENSOR_DEVICE_OFFLINE_AFTER_SECONDS ?>"
+                >
+                    <span class="system-notice-indicator" aria-hidden="true"></span>
+                    <div class="system-notice-viewport">
+                        <div class="system-notice-track" id="system-notice-track" aria-hidden="true">
+                            <span class="system-notice-copy"><?= e($systemNotice['message']) ?></span>
+                        </div>
+                    </div>
+                    <span class="visually-hidden" data-system-notice-message role="status" aria-live="polite" aria-atomic="true"><?= e($systemNotice['message']) ?></span>
+                </section>
+            </div>
+        <?php endif; ?>
         <main class="content">
             <?php if ($flashMessage): ?><div class="alert alert-<?= $flashMessage['type'] === 'error' ? 'danger' : 'success' ?>"><?= e($flashMessage['message']) ?></div><?php endif; ?>
