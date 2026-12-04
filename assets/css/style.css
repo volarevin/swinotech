@@ -241,6 +241,35 @@ body, .app-sidebar, .app-main, .topbar, .content, .card, .table-shell, .filter-b
 .dashboard-stat-grid-staff { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .monitoring-chart-card { min-height: 310px; }
 .monitoring-chart-wrap { position: relative; height: 230px; margin-top: 18px; }
+.monitoring-period-toolbar { display: grid; grid-template-columns: minmax(0, .9fr) minmax(320px, 1.1fr); align-items: center; gap: 28px; padding: 22px clamp(18px, 3vw, 30px); scroll-margin-top: 96px; }
+.monitoring-trend-heading { min-width: 0; }
+.monitoring-trend-heading .eyebrow { margin-bottom: 8px; }
+.monitoring-trend-heading .section-title { margin-bottom: 6px; font-size: clamp(16px, 1.7vw, 20px); }
+.monitoring-period-form { display: grid; gap: 12px; min-width: 0; }
+.monitoring-trend-mode { display: flex; gap: 4px; width: max-content; max-width: 100%; margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--table-stripe); }
+.monitoring-trend-mode label { position: relative; margin: 0; cursor: pointer; }
+.monitoring-trend-mode input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.monitoring-trend-mode span { display: grid; place-items: center; min-width: 92px; min-height: 40px; padding: 7px 14px; border: 1px solid transparent; border-radius: 9px; color: var(--muted); font-size: 12px; font-weight: 700; transition: background var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease, box-shadow var(--motion-fast) ease; }
+.monitoring-trend-mode input:checked + span { border-color: var(--border); color: var(--ink); background: var(--surface); box-shadow: 0 3px 8px -6px var(--shadow); }
+.monitoring-trend-mode input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
+.monitoring-period-fields { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 10px; }
+.monitoring-period-field { display: grid; gap: 5px; min-width: 0; }
+.monitoring-period-field[hidden] { display: none; }
+.monitoring-period-field > label { margin: 0; color: var(--muted); font-size: 11px; font-weight: 700; }
+.monitoring-period-select { position: relative; min-width: 0; }
+.monitoring-period-select .form-select { width: 100%; min-height: 46px; padding: 9px 40px 9px 13px; border: 1px solid var(--border); border-radius: 11px; color: var(--ink); background-color: var(--surface); background-image: none; font: inherit; font-size: max(1rem, 1em); appearance: none; cursor: pointer; }
+.monitoring-period-select > svg, .monitoring-period-select > i { position: absolute; top: 50%; right: 13px; width: 15px; height: 15px; color: var(--muted); transform: translateY(-50%); pointer-events: none; }
+.monitoring-period-select .form-select:hover { border-color: color-mix(in srgb, var(--brand) 48%, var(--border)); }
+.monitoring-period-select .form-select:focus-visible { border-color: var(--brand); outline: 3px solid color-mix(in srgb, var(--brand) 24%, transparent); outline-offset: 2px; box-shadow: none; }
+@supports (appearance: base-select) {
+  .monitoring-period-select .form-select, .monitoring-period-select .form-select::picker(select) { appearance: base-select; }
+  .monitoring-period-select .form-select::picker(select) { max-height: min(320px, 50vh); overflow-y: auto; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 16px 34px -18px var(--shadow); }
+  .monitoring-period-select .form-select option { padding: 10px 12px; border-radius: 8px; color: var(--ink); background: var(--surface); }
+  .monitoring-period-select .form-select option:hover, .monitoring-period-select .form-select option:checked { color: var(--brand); background: var(--table-stripe); }
+  .monitoring-period-select .form-select::picker-icon { display: none; }
+}
+.monitoring-trend-status { min-height: 16px; color: var(--muted); font-size: 11px; }
+#monitoring-trend-charts[aria-busy="true"] { opacity: .65; transition: opacity var(--motion-fast) ease; }
 .monitoring-heading-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
 .monitoring-refresh-form { display: flex; align-items: center; gap: 10px; min-width: 0; max-inline-size: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .monitoring-refresh-label { margin: 0; color: var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -255,7 +284,7 @@ body, .app-sidebar, .app-main, .topbar, .content, .card, .table-shell, .filter-b
 .monitoring-table-scroll .table { margin-block-end: 0; }
 .monitoring-table-scroll thead th { position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface); }
 @media (max-width: 1199px) { .monitoring-page-heading { flex-wrap: wrap; }.monitoring-page-heading > div:first-child,.monitoring-heading-controls { width: 100%; }.monitoring-heading-controls { justify-content: flex-start; } }
-@media (max-width: 700px) { .monitoring-heading-controls { align-items: stretch; }.monitoring-refresh-form { display: grid; flex: 1 1 100%; grid-template-columns: 1fr; gap: 8px; width: 100%; }.monitoring-refresh-fields { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) auto; }.monitoring-page-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }.monitoring-page-buttons .btn { width: 100%; } }
+@media (max-width: 700px) { .monitoring-heading-controls { align-items: stretch; }.monitoring-refresh-form { display: grid; flex: 1 1 100%; grid-template-columns: 1fr; gap: 8px; width: 100%; }.monitoring-refresh-fields { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) auto; }.monitoring-page-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }.monitoring-page-buttons .btn { width: 100%; }.monitoring-period-toolbar { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px; }.monitoring-period-form { width: 100%; }.monitoring-trend-mode { width: 100%; }.monitoring-trend-mode label { flex: 1; }.monitoring-period-fields { grid-template-columns: minmax(0, 1fr); } }
 .report-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .report-chart-card { min-height: 340px; }
 .report-chart-wrap { position: relative; height: 260px; margin-top: 18px; }
