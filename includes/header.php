@@ -162,6 +162,7 @@ if (isset($pdo)) {
                     tabindex="0"
                     aria-label="Sensor status banner. Hover, focus, or press and hold to pause scrolling."
                     data-endpoint="<?= e($systemNotice['endpoint']) ?>"
+                    data-monitoring-refresh="<?= isset($refreshIntervalSeconds) ? 'true' : 'false' ?>"
                     data-can-pair="<?= $systemNotice['can_pair'] ? 'true' : 'false' ?>"
                     data-paired="<?= $systemNotice['paired'] ? 'true' : 'false' ?>"
                     data-reading-matches="<?= $systemNotice['reading_matches'] ? 'true' : 'false' ?>"

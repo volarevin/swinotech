@@ -209,6 +209,7 @@ async function refresh() {
     const response = await fetch('/SwinoTech/api/sensor-data.php');
     if (!response.ok) throw new Error(`Sensor request failed with status ${response.status}`);
     const reading = await response.json();
+    window.dispatchEvent(new CustomEvent('swinotech:sensor-status', { detail: reading }));
     presenceUnavailable = false;
     pairedDeviceIsConfigured = reading.device_paired === true;
     pairedDeviceHasReported = reading.device_reading_matches === true;
@@ -249,6 +250,7 @@ async function pollAndSchedule() {
         await refresh();
     } catch (error) {
         console.error('Unable to refresh monitoring data:', error);
+        window.dispatchEvent(new CustomEvent('swinotech:sensor-status-error'));
         presenceUnavailable = true;
         renderDeviceStatus();
     } finally {
