@@ -45,20 +45,22 @@ require __DIR__ . '/../includes/header.php';
     <h3 class="section-title">Record breeding outcome</h3>
     <p class="section-note mb-3">Enter the total piglets born before marking this sow as farrowed. Failed cycles do not create piglet records.</p>
     <div class="form-stack">
-        <form method="post" action="update-status.php" class="form-actions">
+        <form method="post" action="update-status.php" id="farrowed-form">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="sow_record_id" value="<?= $id ?>">
             <input type="hidden" name="new_status" value="farrowed">
             <div class="form-field"><label class="form-label" for="piglets-born">Piglets born</label><input class="form-control" id="piglets-born" type="number" name="piglets_born" min="1" step="1" required value=""></div>
-            <button class="btn btn-success primary-action" id="farrowed-button" type="submit" disabled>Farrowed</button>
         </form>
-        <form method="post" action="update-status.php">
-            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-            <input type="hidden" name="sow_record_id" value="<?= $id ?>">
-            <input type="hidden" name="new_status" value="failed">
-            <input type="hidden" name="piglets_born" value="0">
-            <button class="btn btn-danger primary-action" type="submit">Mark failed</button>
-        </form>
+        <div class="form-actions">
+            <button class="btn btn-success primary-action" id="farrowed-button" form="farrowed-form" type="submit" disabled>Farrowed</button>
+            <form method="post" action="update-status.php">
+                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                <input type="hidden" name="sow_record_id" value="<?= $id ?>">
+                <input type="hidden" name="new_status" value="failed">
+                <input type="hidden" name="piglets_born" value="0">
+                <button class="btn btn-danger primary-action" type="submit">Mark failed</button>
+            </form>
+        </div>
     </div>
 </div>
 <?php endif; ?>

@@ -16,6 +16,8 @@ $recentSales = $role === 'admin'
     : [];
 $farrowing = $pdo->query("SELECT p.tag_number, s.expected_farrowing_date, s.status FROM sow_records s JOIN pigs p ON p.pig_id=s.pig_id WHERE s.status='pregnant' ORDER BY s.expected_farrowing_date LIMIT 5")->fetchAll();
 $revenueChange = $role === 'admin' && $stats['sales_previous'] > 0 ? (($stats['sales_month'] - $stats['sales_previous']) / $stats['sales_previous']) * 100 : 0;
+$revenueTrend = $revenueChange > 0 ? 'positive' : ($revenueChange < 0 ? 'negative' : 'neutral');
+$revenueIcon = $revenueTrend === 'positive' ? 'trending-up' : ($revenueTrend === 'negative' ? 'trending-down' : 'minus');
 $localNow = new DateTimeImmutable('now', new DateTimeZone('Asia/Manila'));
 $hour = (int) $localNow->format('G');
 $greeting = $hour < 5 ? 'Good night' : ($hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening'));
@@ -30,7 +32,7 @@ require __DIR__ . '/includes/header.php';
         <h2><?= e($greeting) ?>, <?= e($_SESSION['username'] ?? $profile['owner_name']) ?></h2>
         <p class="welcome-summary"><?= number_format($stats['total_active']) ?> active pigs across <?= e($profile['location']) ?> · <?= $stats['due_soon'] ?> <?= $sowLabel ?> due within <?= (int) $profile['due_soon_days'] ?> days · <?= e($heatStressMessage) ?>.</p>
     </div>
-    <?php if ($role === 'admin'): ?><div class="welcome-revenue"><span class="metric-icon"><i data-lucide="trending-up" aria-hidden="true"></i></span><strong><?= $revenueChange >= 0 ? '+' : '' ?><?= number_format($revenueChange, 0) ?>%</strong><small>Revenue vs last month</small></div><?php endif; ?>
+    <?php if ($role === 'admin'): ?><div class="welcome-revenue welcome-revenue-<?= $revenueTrend ?>"><span class="metric-icon"><i data-lucide="<?= $revenueIcon ?>" aria-hidden="true"></i></span><strong><?= $revenueChange > 0 ? '+' : '' ?><?= number_format($revenueChange, 0) ?>%</strong><small>Revenue vs last month</small></div><?php endif; ?>
     <div class="welcome-actions">
         <a class="btn btn-danger primary-action" href="<?= BASE_URL ?>/pigs/add.php"><i data-lucide="plus" aria-hidden="true"></i> Add pig</a>
         <a class="btn btn-outline-light primary-action" href="<?= BASE_URL ?>/sows/add.php"><i data-lucide="heart-handshake" aria-hidden="true"></i> Record mating</a>

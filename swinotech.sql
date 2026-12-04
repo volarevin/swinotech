@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Generation Time: Oct 29, 2026 at 10:15 AM
+-- Generation Time: Nov 10, 2026 at 04:01 AM
 -- Server version: 8.4.3
 -- PHP Version: 8.3.30
 
@@ -50,50 +50,28 @@ INSERT INTO `audit_logs` (`log_id`, `user_id`, `action_description`, `before_val
 (20, 2, 'User staff logged in', NULL, NULL, '2026-10-29 08:16:00'),
 (21, 1, 'User admin67 logged in', NULL, NULL, '2026-10-29 08:17:31'),
 (22, 1, 'Created user staff67 (staff)', NULL, 'Username: staff67; Role: Staff', '2026-10-29 08:23:56'),
-(23, 1, 'Logged out', NULL, NULL, '2026-10-29 08:41:15'),
-(24, 3, 'Logged in', NULL, NULL, '2026-10-29 08:41:18'),
-(25, 3, 'Logged out', NULL, NULL, '2026-10-29 08:41:29'),
-(26, 3, 'Logged in', NULL, NULL, '2026-10-29 08:41:31'),
 (27, 3, 'Recorded mating for sow I-003 (due 2027-02-20)', NULL, NULL, '2026-10-29 08:41:49'),
 (28, 3, 'Updated sow record #911 for I-003', 'Mating: 2026-10-29; Expected: 2027-02-20', 'Mating: 2026-10-27; Expected: 2027-02-18', '2026-10-29 08:42:21'),
-(29, 3, 'Logged out', NULL, NULL, '2026-10-29 08:42:29'),
-(30, 1, 'Logged in', NULL, NULL, '2026-10-29 08:42:30'),
-(31, 1, 'Logged out', NULL, NULL, '2026-10-29 08:43:17'),
-(32, 3, 'Logged in', NULL, NULL, '2026-10-29 08:43:20'),
 (33, 3, 'Updated sow record #911 for I-003', 'Mating: 2026-10-27; Expected: 2027-02-18', 'Mating: 2026-10-26; Expected: 2027-02-17', '2026-10-29 08:43:32'),
-(34, 3, 'Logged out', NULL, NULL, '2026-10-29 08:43:49'),
-(35, 1, 'Logged in', NULL, NULL, '2026-10-29 08:43:52'),
-(36, 1, 'Logged out', NULL, NULL, '2026-10-29 08:44:05'),
-(37, 2, 'Logged in', NULL, NULL, '2026-10-29 08:44:07'),
 (38, 2, 'Updated sow record #911 for I-003', 'Mating: 2026-10-26; Expected: 2027-02-17', 'Mating: 2026-10-27; Expected: 2027-02-18', '2026-10-29 08:44:18'),
-(39, 2, 'Logged out', NULL, NULL, '2026-10-29 08:44:19'),
-(40, 1, 'Logged in', NULL, NULL, '2026-10-29 08:44:20'),
-(41, 1, 'Logged out', NULL, NULL, '2026-10-29 08:47:12'),
-(42, 3, 'Logged in', NULL, NULL, '2026-10-29 08:47:15'),
 (43, 3, 'Added pig S-012 (sow)', NULL, NULL, '2026-10-29 08:47:33'),
 (44, 3, 'Updated pig S-012', 'Tag: S-012; Category: sow; Weight: 155.00 kg; Pen: Pen 1; Status: active', 'Tag: S-012; Category: sow; Weight: 158.02 kg; Pen: Pen 1; Status: active', '2026-10-29 08:47:51'),
-(45, 3, 'Logged out', NULL, NULL, '2026-10-29 08:47:56'),
-(46, 1, 'Logged in', NULL, NULL, '2026-10-29 08:47:59'),
 (47, 1, 'Marked pig S-012 as dead', NULL, NULL, '2026-10-29 08:59:46'),
 (48, 1, 'Updated pig S-012', 'Tag: S-012; Category: sow; Weight: 158.02 kg; Pen: Pen 1; Status: dead', 'Tag: S-012; Category: sow; Weight: 158.02 kg; Pen: Pen 1; Status: active', '2026-10-29 09:00:00'),
-(49, 1, 'Logged out', NULL, NULL, '2026-10-29 09:20:09'),
-(50, 3, 'Logged in', NULL, NULL, '2026-10-29 09:20:13'),
 (51, 3, 'Marked pig S-012 as dead', NULL, NULL, '2026-10-29 09:20:40'),
-(52, 3, 'Logged out', NULL, NULL, '2026-10-29 09:20:48'),
-(53, 2, 'Logged in', NULL, NULL, '2026-10-29 09:20:50'),
 (54, 2, 'Updated pig S-012', 'Tag: S-012; Category: sow; Weight: 158.02 kg; Pen: Pen 1; Status: dead', 'Tag: S-012; Category: sow; Weight: 158.02 kg; Pen: Pen 1; Status: active', '2026-10-29 09:20:56'),
-(55, 2, 'Logged out', NULL, NULL, '2026-10-29 09:20:57'),
-(56, 1, 'Logged in', NULL, NULL, '2026-10-29 09:21:00'),
-(57, 1, 'Logged out', NULL, NULL, '2026-10-29 09:33:27'),
-(58, 2, 'Logged in', NULL, NULL, '2026-10-29 09:34:35'),
-(59, 2, 'Logged out', NULL, NULL, '2026-10-29 09:34:43'),
-(60, 1, 'Logged in', NULL, NULL, '2026-10-29 09:40:43'),
 (61, 1, 'Created sale #1034 to buyer Rene Baterbonia for ₱38700', NULL, NULL, '2026-10-29 09:41:37'),
-(62, 1, 'Logged out', NULL, NULL, '2026-10-29 10:11:22'),
-(63, 2, 'Logged in', NULL, NULL, '2026-10-29 10:11:23'),
-(64, 2, 'Logged out', NULL, NULL, '2026-10-29 10:13:34'),
-(65, 1, 'Logged in', NULL, NULL, '2026-10-29 10:13:36'),
-(66, 1, 'Logged out', NULL, NULL, '2026-10-29 10:13:54');
+(80, 1, 'Logged in', NULL, NULL, '2026-11-05 06:04:23'),
+(81, 1, 'Logged out', NULL, NULL, '2026-11-05 06:50:13'),
+(82, 1, 'Logged in', NULL, NULL, '2026-11-05 06:50:15'),
+(83, 1, 'Logged out', NULL, NULL, '2026-11-05 06:54:14'),
+(84, 3, 'Logged in', NULL, NULL, '2026-11-05 06:54:18'),
+(85, 3, 'Logged out', NULL, NULL, '2026-11-05 06:54:49'),
+(86, 1, 'Logged in', NULL, NULL, '2026-11-05 06:54:53'),
+(87, 1, 'Logged out', NULL, NULL, '2026-11-05 06:55:07'),
+(88, 3, 'Logged in', NULL, NULL, '2026-11-10 03:54:00'),
+(89, 3, 'Logged out', NULL, NULL, '2026-11-10 03:54:07'),
+(90, 1, 'Logged in', NULL, NULL, '2026-11-10 03:54:09');
 
 -- --------------------------------------------------------
 
@@ -112,7 +90,7 @@ CREATE TABLE `device_settings` (
 --
 
 INSERT INTO `device_settings` (`setting_id`, `device_name`, `device_token`) VALUES
-(1, 'ESP32', '63449ccb6d3d1cab85ca66ff2c2f64634777ff7db64503e4');
+(1, 'ESP32', 'c9ffb40b4990efe8669e06ad710a5aecd59ae61218bc2794');
 
 -- --------------------------------------------------------
 
@@ -387,7 +365,7 @@ ALTER TABLE `users`
 -- AUTO_INCREMENT for table `audit_logs`
 --
 ALTER TABLE `audit_logs`
-  MODIFY `log_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=67;
+  MODIFY `log_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=91;
 
 --
 -- AUTO_INCREMENT for table `pigs`

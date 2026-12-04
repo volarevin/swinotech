@@ -641,7 +641,7 @@ function bindAuditFilter() {
   if (!form || !target || form.dataset.bound) return;
   form.dataset.bound = 'true';
   const search = form.querySelector('input[name="search"]');
-  const staffToggle = document.querySelector('[data-audit-staff-toggle]');
+  const roleToggle = document.querySelector('[data-audit-role-toggle]');
   let request;
   let timer;
   const buildUrl = () => {
@@ -688,14 +688,17 @@ function bindAuditFilter() {
     });
   }
   form.addEventListener('filterchange', apply);
-  if (staffToggle) {
-    staffToggle.addEventListener('click', (event) => {
+  if (roleToggle) {
+    roleToggle.addEventListener('click', (event) => {
       event.preventDefault();
       const url = buildUrl();
-      url.searchParams.set('staff_only', url.searchParams.get('staff_only') === '1' ? '0' : '1');
+      const currentRole = url.searchParams.get('role') || '';
+      const nextRole = currentRole === '' ? 'staff' : (currentRole === 'staff' ? 'admin' : '');
+      url.searchParams.set('role', nextRole);
+      form.querySelector('input[name="role"]').value = nextRole;
       update(url);
-      staffToggle.classList.toggle('active');
-      staffToggle.lastChild.textContent = url.searchParams.get('staff_only') === '1' ? 'Staff only' : 'All users';
+      roleToggle.classList.toggle('active', nextRole !== '');
+      roleToggle.lastChild.textContent = nextRole === 'staff' ? 'Staff only' : (nextRole === 'admin' ? 'Admin only' : 'All users');
     });
   }
 }
