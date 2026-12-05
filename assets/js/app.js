@@ -4,6 +4,104 @@ if (window.lucide) {
 
 document.documentElement.classList.add('js');
 
+const idleTimeoutMs = Number(document.body.dataset.sessionIdleTimeout) * 1000;
+const sessionActivityUrl = document.body.dataset.sessionActivityUrl;
+const sessionTimeoutUrl = document.body.dataset.sessionTimeoutUrl;
+const sessionCsrfToken = document.body.dataset.sessionCsrfToken;
+if (Number.isFinite(idleTimeoutMs) && idleTimeoutMs > 0 && sessionActivityUrl && sessionTimeoutUrl) {
+  const activityStorageKey = 'swinotech-last-activity';
+  const heartbeatIntervalMs = 60 * 1000;
+  let lastActivityAt = Date.now();
+  let lastStorageSyncAt = 0;
+  let lastHeartbeatAt = Date.now();
+  let activityTimer;
+  let storageAvailable = true;
+
+  try {
+    window.localStorage.setItem(activityStorageKey, String(lastActivityAt));
+    lastStorageSyncAt = lastActivityAt;
+  } catch (error) {
+    storageAvailable = false;
+    console.warn('Idle timeout will not sync between tabs because local storage is unavailable.', error);
+  }
+
+  const getLastActivityAt = () => {
+    if (storageAvailable) {
+      try {
+        const sharedActivityAt = Number(window.localStorage.getItem(activityStorageKey));
+        if (Number.isFinite(sharedActivityAt) && sharedActivityAt > lastActivityAt) {
+          lastActivityAt = sharedActivityAt;
+        }
+      } catch (error) {
+        storageAvailable = false;
+        console.warn('Idle timeout will not sync between tabs because local storage is unavailable.', error);
+      }
+    }
+    return lastActivityAt;
+  };
+
+  const scheduleIdleTimeout = () => {
+    window.clearTimeout(activityTimer);
+    const remainingMs = idleTimeoutMs - (Date.now() - getLastActivityAt());
+    if (remainingMs <= 0) {
+      window.location.assign(sessionTimeoutUrl);
+      return;
+    }
+    activityTimer = window.setTimeout(scheduleIdleTimeout, remainingMs);
+  };
+
+  const sendSessionHeartbeat = () => {
+    lastHeartbeatAt = Date.now();
+    fetch(sessionActivityUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: new URLSearchParams({ csrf_token: sessionCsrfToken }),
+      credentials: 'same-origin',
+      keepalive: true,
+    }).then((response) => {
+      if (response.status === 401) {
+        window.location.assign(sessionTimeoutUrl);
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(`Session activity request failed with status ${response.status}.`);
+      }
+    }).catch((error) => {
+      console.error('Unable to refresh the authenticated session activity.', error);
+    });
+  };
+
+  const recordSessionActivity = () => {
+    const now = Date.now();
+    lastActivityAt = now;
+    if (storageAvailable && now - lastStorageSyncAt >= 2000) {
+      try {
+        window.localStorage.setItem(activityStorageKey, String(now));
+        lastStorageSyncAt = now;
+      } catch (error) {
+        storageAvailable = false;
+        console.warn('Idle timeout will not sync between tabs because local storage is unavailable.', error);
+      }
+    }
+    scheduleIdleTimeout();
+
+    if (now - lastHeartbeatAt >= heartbeatIntervalMs) {
+      sendSessionHeartbeat();
+    }
+  };
+
+  window.addEventListener('storage', (event) => {
+    if (event.key === activityStorageKey && event.newValue) {
+      scheduleIdleTimeout();
+    }
+  });
+  ['keydown', 'pointerdown', 'mousemove', 'scroll', 'touchstart', 'input'].forEach((eventName) => {
+    window.addEventListener(eventName, recordSessionActivity, { passive: true });
+  });
+  scheduleIdleTimeout();
+  sendSessionHeartbeat();
+}
+
 const sidebarKey = 'swinotech-sidebar-collapsed';
 const sidebar = document.querySelector('.app-sidebar');
 const sidebarToggle = document.querySelector('[data-sidebar-toggle]');

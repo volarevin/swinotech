@@ -116,7 +116,11 @@ if (isset($pdo)) {
     <link href="<?= BASE_URL ?>/assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
-<body>
+<body
+    data-session-idle-timeout="<?= SESSION_IDLE_TIMEOUT_SECONDS ?>"
+    data-session-activity-url="<?= e(BASE_URL . '/api/session-activity.php') ?>"
+    data-session-timeout-url="<?= e(BASE_URL . '/logout.php?timeout=1') ?>"
+    data-session-csrf-token="<?= e(csrf_token()) ?>">
 <div class="app-shell">
     <aside class="app-sidebar">
         <div class="sidebar-head">

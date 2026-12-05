@@ -2,7 +2,10 @@
 require __DIR__ . '/includes/auth.php';
 require __DIR__ . '/includes/db.php';
 
-$error = '';
+$timeoutMinutes = (int) (SESSION_IDLE_TIMEOUT_SECONDS / 60);
+$error = !empty($sessionExpired) || (($_GET['timeout'] ?? '') === '1')
+    ? 'You were signed out after ' . $timeoutMinutes . ' minutes of inactivity. Please sign in again.'
+    : '';
 
 if (is_authenticated()) {
     redirect('dashboard.php');
@@ -24,6 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['user_id'] = $user['user_id'];
             $_SESSION['username'] = $user['username'];
             $_SESSION['role'] = $user['role'];
+            $_SESSION['last_activity'] = time();
             require __DIR__ . '/includes/audit.php';
             audit_log($pdo, 'Logged in');
             header('Location: /SwinoTech/dashboard.php');
