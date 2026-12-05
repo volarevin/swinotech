@@ -293,6 +293,11 @@ body, .app-sidebar, .app-main, .topbar, .content, .card, .table-shell, .filter-b
 .dashboard-stat-grid { display: grid; gap: 16px; }
 .dashboard-stat-grid-admin { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .dashboard-stat-grid-staff { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dashboard-stat-link { display: block; min-width: 0; color: inherit; text-decoration: none; }
+.dashboard-stat-link:hover { color: inherit; text-decoration: none; }
+.dashboard-stat-link:focus-visible { border-radius: 14px; outline: 3px solid var(--brand); outline-offset: 3px; }
+.dashboard-stat-link > .dashboard-stat { height: 100%; }
+.dashboard-stat-link:hover > .dashboard-stat { border-color: color-mix(in srgb, var(--brand) 45%, var(--border)); }
 .monitoring-chart-card { min-height: 310px; }
 .monitoring-chart-wrap { position: relative; height: 230px; margin-top: 18px; }
 .monitoring-period-toolbar { display: grid; grid-template-columns: minmax(0, .9fr) minmax(320px, 1.1fr); align-items: center; gap: 28px; padding: 22px clamp(18px, 3vw, 30px); scroll-margin-top: 96px; }

@@ -25,6 +25,30 @@ $localNow = new DateTimeImmutable('now', new DateTimeZone('Asia/Manila'));
 $hour = (int) $localNow->format('G');
 $greeting = $hour < 5 ? 'Good night' : ($hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening'));
 $pigletLabel = $stats['piglet'] === 1 ? 'piglet' : 'piglets';
+$categoryInventoryUrl = static fn (string $category): string => BASE_URL . '/pigs/index.php?' . http_build_query([
+    'category' => $category,
+    'status' => 'active',
+]);
+$dashboardMetrics = [
+    ['Active pigs', 'total_active', 'All active animals', 'piggy-bank', 'brand', BASE_URL . '/pigs/index.php?status=active'],
+    ['Fatteners', 'fattener', 'Market-ready herd', 'scale', 'olive', $categoryInventoryUrl('fattener')],
+    ['Sows', 'sow', 'Adult female pigs', 'venus', 'clay', $categoryInventoryUrl('sow')],
+    ['Boars', 'boar', 'Breeding stock', 'shield-check', 'success', $categoryInventoryUrl('boar')],
+    ['Piglets', 'piglet', 'Active piglet inventory', 'baby', 'blue', $categoryInventoryUrl('piglet')],
+];
+if ($role === 'admin') {
+    $dashboardMetrics[] = [
+        'Revenue this month',
+        'sales_month',
+        'PHP revenue',
+        'banknote',
+        'brand',
+        BASE_URL . '/sales/index.php?' . http_build_query([
+            'date_from' => $localNow->modify('first day of this month')->format('Y-m-d'),
+            'date_to' => $localNow->format('Y-m-d'),
+        ]),
+    ];
+}
 $hasHeatStress = $latest['temperature'] !== '—' && (float) $latest['temperature'] > (float) $profile['heat_threshold'];
 $heatStressMessage = $hasHeatStress ? '1 heat-stress reading recorded' : 'No heat-stress readings recorded';
 $heatStressTime = $hasHeatStress && $hour < 12 ? 'this morning' : 'today';
@@ -46,8 +70,8 @@ require __DIR__ . '/includes/header.php';
 
 <div class="dashboard-section-heading"><div><h3>Today at a glance</h3><span class="section-note">Herd and climate summary</span></div></div>
 <div class="dashboard-stat-grid dashboard-stat-grid-<?= e($role) ?>">
-<?php foreach ([['Active pigs','total_active','All active animals','piggy-bank','brand'],['Fatteners','fattener','Market-ready herd','scale','olive'],['Sows','sow','Adult female pigs','venus','clay'],['Boars','boar','Breeding stock','shield-check','success'],['Piglets','piglet','Active piglet inventory','baby','blue'], ...($role === 'admin' ? [['Revenue this month','sales_month','PHP revenue','banknote','brand']] : [])] as [$label,$key,$note,$icon,$tone]): ?>
-    <div class="card stat-card dashboard-stat"><div class="stat-top"><span class="metric-icon metric-<?= $tone ?>"><i data-lucide="<?= $icon ?>" aria-hidden="true"></i></span><span class="stat-label"><?= $label ?></span></div><div class="stat-value"><?= $key === 'sales_month' ? '₱'.number_format($stats[$key], 0) : number_format($stats[$key]) ?></div><div class="stat-note"><?= $note ?></div></div>
+<?php foreach ($dashboardMetrics as [$label, $key, $note, $icon, $tone, $href]): ?>
+    <a class="dashboard-stat-link" href="<?= e($href) ?>"><article class="card stat-card dashboard-stat"><div class="stat-top"><span class="metric-icon metric-<?= $tone ?>"><i data-lucide="<?= $icon ?>" aria-hidden="true"></i></span><span class="stat-label"><?= e($label) ?></span></div><div class="stat-value"><?= $key === 'sales_month' ? '₱' . number_format($stats[$key], 0) : number_format($stats[$key]) ?></div><div class="stat-note"><?= e($note) ?></div></article></a>
 <?php endforeach; ?>
 </div>
 

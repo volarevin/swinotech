@@ -355,7 +355,7 @@ require __DIR__ . '/../includes/header.php';
         </div>
     </div>
     <div class="col-xl-5">
-        <div class="card report-chart-card">
+        <div class="card report-chart-card h-100">
             <div class="report-card-heading"><div><h3 class="section-title">Active herd mix</h3><div class="section-note">Population by category</div></div><a class="btn btn-outline-secondary report-icon-action" href="<?= e($reportExportUrl('herd')) ?>" aria-label="Download herd report" title="Download herd report"><i data-lucide="download" aria-hidden="true"></i></a></div>
             <div class="report-chart-wrap report-donut-wrap"><canvas id="population-chart" aria-label="Active herd category chart"></canvas></div>
         </div>
