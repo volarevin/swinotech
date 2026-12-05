@@ -171,7 +171,7 @@ INSERT INTO `farm_profile` (`profile_id`, `farm_name`, `owner_name`, `location`,
 CREATE TABLE `monitoring_settings` (
   `setting_id` tinyint UNSIGNED NOT NULL,
   `refresh_interval_seconds` smallint UNSIGNED NOT NULL DEFAULT '10'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `monitoring_settings`

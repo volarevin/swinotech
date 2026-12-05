@@ -316,7 +316,7 @@ require __DIR__ . '/../includes/header.php';
         </form>
     </section>
     <div class="alert alert-danger mb-3" id="monitoring-trend-error" role="alert" <?= $periodError === null ? 'hidden' : '' ?>><?= e($periodError ?? '') ?></div>
-    <div class="alert alert-info mb-3" id="monitoring-trend-empty" role="status" <?= $periodReadingCount > 0 ? 'hidden' : '' ?>>No sensor readings were recorded for <?= e($periodLabel) ?>. Missing days stay blank; no readings are generated.</div>
+    <div class="alert alert-danger mb-3" id="monitoring-trend-empty" role="status" <?= $periodReadingCount > 0 ? 'hidden' : '' ?>>No sensor readings were recorded for <?= e($periodLabel) ?>. Missing days stay blank; no readings are generated.</div>
     <div class="monitoring-trend-status mb-2" id="monitoring-trend-status" role="status" aria-live="polite"></div>
     <div class="row g-3 mb-3" id="monitoring-trend-charts" aria-busy="false">
         <div class="col-xl-6">
