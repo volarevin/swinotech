@@ -204,7 +204,7 @@ if (isset($pdo)) {
             </div>
         </header>
         <?php if ($systemNotice): ?>
-            <div class="system-notice-shell">
+            <div class="system-notice-shell no-print">
                 <section
                     class="system-notice system-notice--<?= e($systemNotice['state']) ?>"
                     data-system-notice
