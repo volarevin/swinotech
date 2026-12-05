@@ -26,14 +26,15 @@ $hour = (int) $localNow->format('G');
 $greeting = $hour < 5 ? 'Good night' : ($hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening'));
 $pigletLabel = $stats['piglet'] === 1 ? 'piglet' : 'piglets';
 $hasHeatStress = $latest['temperature'] !== '—' && (float) $latest['temperature'] > (float) $profile['heat_threshold'];
-$heatStressMessage = $hasHeatStress ? '1 heat-stress reading recorded ' . ($hour < 12 ? 'this morning' : 'today') : 'No heat-stress readings recorded today';
+$heatStressMessage = $hasHeatStress ? '1 heat-stress reading recorded' : 'No heat-stress readings recorded';
+$heatStressTime = $hasHeatStress && $hour < 12 ? 'this morning' : 'today';
 require __DIR__ . '/includes/header.php';
 ?>
 <section class="welcome-banner card">
     <div class="welcome-copy">
         <p class="eyebrow"><?= e($profile['farm_name']) ?> · <?= $localNow->format('M d, Y') ?></p>
         <h2><?= e($greeting) ?>, <?= e($_SESSION['username'] ?? $profile['owner_name']) ?></h2>
-        <p class="welcome-summary"><?= number_format($stats['total_active']) ?> active pigs across <?= e($profile['location']) ?> · <?= number_format($stats['piglet']) ?> active <?= $pigletLabel ?> · <?= e($heatStressMessage) ?>.</p>
+        <p class="welcome-summary"><?= number_format($stats['total_active']) ?> active pigs across <?= e($profile['location']) ?> · <?= number_format($stats['piglet']) ?> active <?= $pigletLabel ?> · <?= e($heatStressMessage) ?>&nbsp;<?= e($heatStressTime) ?>.</p>
     </div>
     <?php if ($role === 'admin'): ?><div class="welcome-revenue welcome-revenue-<?= $revenueTrend ?>"><span class="metric-icon"><i data-lucide="<?= $revenueIcon ?>" aria-hidden="true"></i></span><strong><?= $revenueChange > 0 ? '+' : '' ?><?= number_format($revenueChange, 0) ?>%</strong><small>Revenue vs last month</small></div><?php endif; ?>
     <div class="welcome-actions">

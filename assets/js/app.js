@@ -222,6 +222,26 @@ if (auditChangeModal && auditChangeAction && auditChangeBefore && auditChangeAft
 }
 
 const popupTimers = new WeakMap();
+const updateNotificationListHeights = () => {
+  document.querySelectorAll('.notification-list--scrollable').forEach((list) => {
+    const items = Array.from(list.children)
+      .filter((item) => item.hasAttribute('data-notification'))
+      .slice(0, 5);
+    if (!items.length || list.getClientRects().length === 0) {
+      list.style.removeProperty('--notification-visible-height');
+      return;
+    }
+    const gap = Number.parseFloat(window.getComputedStyle(list).rowGap) || 0;
+    const height = items.reduce(
+      (total, item) => total + item.getBoundingClientRect().height,
+      gap * (items.length - 1)
+    );
+    list.style.setProperty('--notification-visible-height', `${height}px`);
+  });
+};
+updateNotificationListHeights();
+window.addEventListener('resize', updateNotificationListHeights);
+
 const setPopupState = (popover, toggle, open) => {
   const timer = popupTimers.get(popover);
   if (timer) window.clearTimeout(timer);
@@ -266,6 +286,7 @@ document.querySelectorAll('[data-alert-toggle]').forEach((toggle) => {
     const open = menu.hasAttribute('hidden');
     if (open) closeCalendarPopovers();
     setPopupState(menu, toggle, open);
+    if (open) window.requestAnimationFrame(updateNotificationListHeights);
   });
 
   document.querySelectorAll('[data-account-toggle]').forEach((toggle) => {
@@ -309,6 +330,7 @@ document.addEventListener('submit', async (event) => {
     document.querySelectorAll('[data-notification]').forEach((item) => {
       if (item.dataset.notificationId === notificationId) item.remove();
     });
+    updateNotificationListHeights();
     let remainingUnread = 0;
     document.querySelectorAll('[data-notification-count]').forEach((count) => {
       remainingUnread = Math.max(0, (Number(count.textContent) || 0) - 1);
@@ -358,6 +380,7 @@ document.addEventListener('submit', async (event) => {
     if (!response.ok || !result.success) throw new Error('Unable to mark all notifications as read.');
 
     document.querySelectorAll('[data-notification]').forEach((item) => item.remove());
+    updateNotificationListHeights();
     document.querySelectorAll('[data-notification-count]').forEach((count) => { count.textContent = '0'; });
     document.querySelectorAll('.alert-count[data-notification-count]').forEach((badge) => { badge.hidden = true; });
     document.querySelectorAll('[data-notification-read-all-form]').forEach((readAllForm) => { readAllForm.hidden = true; });
