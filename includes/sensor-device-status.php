@@ -3,11 +3,21 @@ declare(strict_types=1);
 
 const SENSOR_DEVICE_OFFLINE_AFTER_SECONDS = 60;
 
-function sensor_device_status(?array $reading, ?string $pairedDeviceName): array
+function sensor_reading_interval_seconds(PDO $pdo): int
+{
+    $interval = $pdo->query(
+        'SELECT refresh_interval_seconds FROM monitoring_settings WHERE setting_id = 1'
+    )->fetchColumn();
+
+    return $interval === false ? 10 : max(5, min(3600, (int) $interval));
+}
+
+function sensor_device_status(?array $reading, ?string $pairedDeviceName, int $readingIntervalSeconds = 10): array
 {
     $isPaired = $pairedDeviceName !== null && trim($pairedDeviceName) !== '';
     $ageValue = $reading['seconds_since_last_reading'] ?? null;
     $ageSeconds = is_numeric($ageValue) ? (int) $ageValue : null;
+    $offlineAfterSeconds = max(SENSOR_DEVICE_OFFLINE_AFTER_SECONDS, $readingIntervalSeconds * 2);
     $readingMatchesDevice = $isPaired
         && $reading !== null
         && isset($reading['device_id'])
@@ -18,10 +28,11 @@ function sensor_device_status(?array $reading, ?string $pairedDeviceName): array
         'online' => $readingMatchesDevice
             && $ageSeconds !== null
             && $ageSeconds >= 0
-            && $ageSeconds <= SENSOR_DEVICE_OFFLINE_AFTER_SECONDS,
+            && $ageSeconds <= $offlineAfterSeconds,
         'reading_matches_device' => $readingMatchesDevice,
         'age_seconds' => $ageSeconds,
         'last_seen' => $reading['recorded_at'] ?? null,
+        'offline_after_seconds' => $offlineAfterSeconds,
     ];
 }
 

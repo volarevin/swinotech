@@ -64,7 +64,8 @@ if (isset($pdo)) {
         $presenceStatement->execute(['device_name' => $pairedDeviceName]);
         $presenceReading = $presenceStatement->fetch() ?: null;
     }
-    $devicePresence = sensor_device_status($presenceReading, $pairedDeviceName);
+    $deviceReadingIntervalSeconds = sensor_reading_interval_seconds($pdo);
+    $devicePresence = sensor_device_status($presenceReading, $pairedDeviceName, $deviceReadingIntervalSeconds);
 
     $highReadingsCount = sensor_recent_high_readings_count($pdo, (float) $headerFarmProfile['heat_threshold']);
 
@@ -210,14 +211,13 @@ if (isset($pdo)) {
                     tabindex="0"
                     aria-label="Sensor status banner. Hover, focus, or press and hold to pause scrolling."
                     data-endpoint="<?= e($systemNotice['endpoint']) ?>"
-                    data-monitoring-refresh="<?= isset($refreshIntervalSeconds) ? 'true' : 'false' ?>"
                     data-can-pair="<?= $systemNotice['can_pair'] ? 'true' : 'false' ?>"
                     data-paired="<?= $systemNotice['paired'] ? 'true' : 'false' ?>"
                     data-reading-matches="<?= $systemNotice['reading_matches'] ? 'true' : 'false' ?>"
                     data-age-seconds="<?= e($systemNotice['age_seconds'] ?? '') ?>"
                     data-last-seen="<?= e($systemNotice['last_seen'] ?? '') ?>"
                     data-high-reading-count="<?= e($systemNotice['high_readings_count']) ?>"
-                    data-offline-after-seconds="<?= SENSOR_DEVICE_OFFLINE_AFTER_SECONDS ?>"
+                    data-offline-after-seconds="<?= $devicePresence['offline_after_seconds'] ?>"
                 >
                     <span class="system-notice-indicator" aria-hidden="true"></span>
                     <div class="system-notice-viewport">

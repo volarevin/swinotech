@@ -11,27 +11,26 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS monitoring_settings (
     refresh_interval_seconds SMALLINT UNSIGNED NOT NULL DEFAULT 10,
     PRIMARY KEY (setting_id)
 ) ENGINE=InnoDB");
-$settings = $pdo->query('SELECT refresh_interval_seconds FROM monitoring_settings WHERE setting_id = 1')->fetch();
-$refreshIntervalSeconds = (int) ($settings['refresh_interval_seconds'] ?? 10);
-$refreshIntervalUnit = $refreshIntervalSeconds >= 60 && $refreshIntervalSeconds % 60 === 0 ? 'minutes' : 'seconds';
-$refreshIntervalValue = (string) ($refreshIntervalUnit === 'minutes' ? $refreshIntervalSeconds / 60 : $refreshIntervalSeconds);
+$readingIntervalSeconds = sensor_reading_interval_seconds($pdo);
+$readingIntervalUnit = $readingIntervalSeconds >= 60 && $readingIntervalSeconds % 60 === 0 ? 'minutes' : 'seconds';
+$readingIntervalValue = (string) ($readingIntervalUnit === 'minutes' ? $readingIntervalSeconds / 60 : $readingIntervalSeconds);
 $intervalError = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_role('admin');
     verify_csrf();
 
-    $rawInterval = $_POST['refresh_interval_value'] ?? '';
-    $refreshIntervalValue = is_scalar($rawInterval) ? trim((string) $rawInterval) : '';
-    $rawUnit = $_POST['refresh_interval_unit'] ?? '';
-    $refreshIntervalUnit = is_scalar($rawUnit) ? (string) $rawUnit : '';
-    $minimum = $refreshIntervalUnit === 'minutes' ? 1 : 5;
-    $maximum = $refreshIntervalUnit === 'minutes' ? 60 : 3600;
-    $parsedInterval = preg_match('/^\d+$/D', $refreshIntervalValue) ? (int) $refreshIntervalValue : false;
+    $rawInterval = $_POST['reading_interval_value'] ?? '';
+    $readingIntervalValue = is_scalar($rawInterval) ? trim((string) $rawInterval) : '';
+    $rawUnit = $_POST['reading_interval_unit'] ?? '';
+    $readingIntervalUnit = is_scalar($rawUnit) ? (string) $rawUnit : '';
+    $minimum = $readingIntervalUnit === 'minutes' ? 1 : 5;
+    $maximum = $readingIntervalUnit === 'minutes' ? 60 : 3600;
+    $parsedInterval = preg_match('/^\d+$/D', $readingIntervalValue) ? (int) $readingIntervalValue : false;
 
-    if (!in_array($refreshIntervalUnit, ['seconds', 'minutes'], true) || $parsedInterval === false || $parsedInterval < $minimum || $parsedInterval > $maximum) {
+    if (!in_array($readingIntervalUnit, ['seconds', 'minutes'], true) || $parsedInterval === false || $parsedInterval < $minimum || $parsedInterval > $maximum) {
         $intervalError = 'Enter a whole number from 5 to 3,600 seconds or 1 to 60 minutes.';
     } else {
-        $candidateIntervalSeconds = $parsedInterval * ($refreshIntervalUnit === 'minutes' ? 60 : 1);
+        $candidateIntervalSeconds = $parsedInterval * ($readingIntervalUnit === 'minutes' ? 60 : 1);
         try {
             $statement = $pdo->prepare(
                 'INSERT INTO monitoring_settings (setting_id, refresh_interval_seconds)
@@ -39,11 +38,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  ON DUPLICATE KEY UPDATE refresh_interval_seconds = VALUES(refresh_interval_seconds)'
             );
             $statement->execute(['interval_seconds' => $candidateIntervalSeconds]);
-            flash('success', 'Monitoring refresh interval updated.');
+            flash('success', 'ESP32 reading interval updated.');
             redirect('monitoring/index.php');
         } catch (PDOException $exception) {
-            error_log('Unable to update Monitoring refresh interval: ' . $exception->getMessage());
-            $intervalError = 'Unable to save the refresh interval. The existing setting is unchanged.';
+            error_log('Unable to update ESP32 reading interval: ' . $exception->getMessage());
+            $intervalError = 'Unable to save the reading interval. The existing setting is unchanged.';
         }
     }
 }
@@ -70,7 +69,7 @@ if ($pairedDeviceName !== null) {
     $presenceStatement->execute(['device_name' => $pairedDeviceName]);
     $presenceReading = $presenceStatement->fetch() ?: null;
 }
-$devicePresence = sensor_device_status($presenceReading, $pairedDeviceName);
+$devicePresence = sensor_device_status($presenceReading, $pairedDeviceName, $readingIntervalSeconds);
 $highReadingsStatement = $pdo->prepare(
     'SELECT * FROM sensor_logs
      WHERE temperature > :heat_threshold OR humidity > 80
@@ -232,26 +231,26 @@ $latestReadingLabel = $latest ? date('M j, Y g:i a', strtotime((string) $latest[
 require __DIR__ . '/../includes/header.php';
 ?>
 <div class="page-heading monitoring-page-heading">
-    <div><p class="eyebrow">IoT environmental monitoring</p><h2>Barn climate</h2><p>ESP32 + DHT22 readings. High temperature is above <?= e($profile['heat_threshold']) ?>°C; high humidity is above 80%. Online status is inferred from a report by the paired device in the last <?= SENSOR_DEVICE_OFFLINE_AFTER_SECONDS ?> seconds.</p></div>
+    <div><p class="eyebrow">IoT environmental monitoring</p><h2>Barn climate</h2><p>ESP32 + DHT22 readings. High temperature is above <?= e($profile['heat_threshold']) ?>°C; high humidity is above 80%. Online status is inferred from a report by the paired device in the last <?= $devicePresence['offline_after_seconds'] ?> seconds.</p></div>
     <div class="monitoring-heading-controls">
         <?php if ($isAdmin): ?>
-            <form method="post" class="monitoring-refresh-form" aria-labelledby="refresh-interval-title">
+            <form method="post" class="monitoring-refresh-form" aria-labelledby="reading-interval-title">
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-                <label class="monitoring-refresh-label" id="refresh-interval-title" for="refresh-interval-value">Refresh every</label>
+                <label class="monitoring-refresh-label" id="reading-interval-title" for="reading-interval-value">ESP32 sends readings every</label>
                 <div class="monitoring-refresh-fields">
-                    <input class="form-control" id="refresh-interval-value" name="refresh_interval_value" type="number" min="<?= $refreshIntervalUnit === 'minutes' ? 1 : 5 ?>" max="<?= $refreshIntervalUnit === 'minutes' ? 60 : 3600 ?>" step="1" value="<?= e($refreshIntervalValue) ?>" aria-describedby="refresh-interval-help<?= $intervalError ? ' refresh-interval-error' : '' ?>" required>
-                    <label class="visually-hidden" for="refresh-interval-unit">Refresh interval unit</label>
-                    <select class="form-select" id="refresh-interval-unit" name="refresh_interval_unit" aria-describedby="refresh-interval-help<?= $intervalError ? ' refresh-interval-error' : '' ?>">
-                        <option value="seconds" <?= $refreshIntervalUnit === 'seconds' ? 'selected' : '' ?>>Seconds</option>
-                        <option value="minutes" <?= $refreshIntervalUnit === 'minutes' ? 'selected' : '' ?>>Minutes</option>
+                    <input class="form-control" id="reading-interval-value" name="reading_interval_value" type="number" min="<?= $readingIntervalUnit === 'minutes' ? 1 : 5 ?>" max="<?= $readingIntervalUnit === 'minutes' ? 60 : 3600 ?>" step="1" value="<?= e($readingIntervalValue) ?>" aria-describedby="reading-interval-help<?= $intervalError ? ' reading-interval-error' : '' ?>" required>
+                    <label class="visually-hidden" for="reading-interval-unit">Reading interval unit</label>
+                    <select class="form-select" id="reading-interval-unit" name="reading_interval_unit" aria-describedby="reading-interval-help<?= $intervalError ? ' reading-interval-error' : '' ?>">
+                        <option value="seconds" <?= $readingIntervalUnit === 'seconds' ? 'selected' : '' ?>>Seconds</option>
+                        <option value="minutes" <?= $readingIntervalUnit === 'minutes' ? 'selected' : '' ?>>Minutes</option>
                     </select>
                     <button class="btn btn-outline-secondary" type="submit">Save interval</button>
                 </div>
-                <span class="visually-hidden" id="refresh-interval-help">Choose 5 to 3,600 seconds or 1 to 60 minutes. This changes page refresh only, not device transmission frequency.</span>
+                <span class="visually-hidden" id="reading-interval-help">Choose 5 to 3,600 seconds or 1 to 60 minutes. This controls ESP32 reading reports, not page refresh. The device checks for changes every 15 seconds.</span>
             </form>
-            <?php if ($intervalError): ?><div class="alert alert-danger monitoring-interval-error" id="refresh-interval-error" role="alert"><?= e($intervalError) ?></div><?php endif; ?>
+            <?php if ($intervalError): ?><div class="alert alert-danger monitoring-interval-error" id="reading-interval-error" role="alert"><?= e($intervalError) ?></div><?php endif; ?>
         <?php else: ?>
-            <span class="section-note">Auto-refresh: every <?= e($refreshIntervalValue) ?> <?= e($refreshIntervalUnit) ?></span>
+            <span class="section-note">ESP32 reporting interval: every <?= e($readingIntervalValue) ?> <?= e($readingIntervalUnit) ?></span>
         <?php endif; ?>
         <div class="monitoring-page-buttons">
             <a class="btn btn-outline-secondary" href="export.php"><i data-lucide="download" aria-hidden="true"></i> Export CSV</a>
@@ -507,15 +506,15 @@ if (trendForm) {
     updateTrendControls();
 }
 <?php endif; ?>
-const refreshIntervalUnitInput = document.getElementById('refresh-interval-unit');
-if (refreshIntervalUnitInput) {
-    const refreshIntervalValueInput = document.getElementById('refresh-interval-value');
-    const updateRefreshIntervalBounds = () => {
-        refreshIntervalValueInput.min = refreshIntervalUnitInput.value === 'minutes' ? '1' : '5';
-        refreshIntervalValueInput.max = refreshIntervalUnitInput.value === 'minutes' ? '60' : '3600';
+const readingIntervalUnitInput = document.getElementById('reading-interval-unit');
+if (readingIntervalUnitInput) {
+    const readingIntervalValueInput = document.getElementById('reading-interval-value');
+    const updateReadingIntervalBounds = () => {
+        readingIntervalValueInput.min = readingIntervalUnitInput.value === 'minutes' ? '1' : '5';
+        readingIntervalValueInput.max = readingIntervalUnitInput.value === 'minutes' ? '60' : '3600';
     };
-    refreshIntervalUnitInput.addEventListener('change', updateRefreshIntervalBounds);
-    updateRefreshIntervalBounds();
+    readingIntervalUnitInput.addEventListener('change', updateReadingIntervalBounds);
+    updateReadingIntervalBounds();
 }
 let secondsSincePairedDeviceReading = <?= json_encode($devicePresence['age_seconds']) ?>;
 let pairedDeviceIsConfigured = <?= json_encode($devicePresence['paired']) ?>;
@@ -527,7 +526,7 @@ function renderDeviceStatus() {
         && pairedDeviceHasReported
         && secondsSincePairedDeviceReading !== null
         && secondsSincePairedDeviceReading >= 0
-        && secondsSincePairedDeviceReading <= <?= SENSOR_DEVICE_OFFLINE_AFTER_SECONDS ?>;
+        && secondsSincePairedDeviceReading <= <?= $devicePresence['offline_after_seconds'] ?>;
     status.textContent = online ? 'Online' : 'Offline';
     status.className = `chip ${online ? 'chip-success' : 'chip-danger'}`;
     if (secondsSincePairedDeviceReading === null) {
@@ -537,26 +536,11 @@ function renderDeviceStatus() {
     }
 }
 let pairedDeviceReportedAt = <?= json_encode($devicePresence['last_seen']) ?>;
-const refreshIntervalMs = <?= json_encode($refreshIntervalSeconds * 1000) ?>;
-let refreshTimer = null;
-function scheduleRefresh() {
-    if (refreshTimer !== null) {
-        window.clearTimeout(refreshTimer);
-        refreshTimer = null;
-    }
-    if (!document.hidden) {
-        refreshTimer = window.setTimeout(() => {
-            window.location.reload();
-        }, refreshIntervalMs);
-    }
-}
-document.addEventListener('visibilitychange', scheduleRefresh);
 window.setInterval(() => {
     if (secondsSincePairedDeviceReading !== null) {
         secondsSincePairedDeviceReading += 1;
         renderDeviceStatus();
     }
 }, 1000);
-scheduleRefresh();
 </script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

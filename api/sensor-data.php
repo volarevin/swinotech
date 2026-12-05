@@ -1,14 +1,15 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/../includes/auth.php';
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$deviceConfigRequest = $method === 'GET' && isset($_SERVER['HTTP_X_DEVICE_TOKEN']);
+if ($method === 'GET' && !$deviceConfigRequest) {
     require_login();
 }
 require __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/sensor-device-status.php';
 header('Content-Type: application/json; charset=utf-8');
 
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if (!in_array($method, ['GET', 'POST'], true)) {
     http_response_code(405);
     echo json_encode(['error' => 'Method not allowed']);
@@ -21,10 +22,35 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS device_settings (
     device_token VARCHAR(255) NOT NULL,
     PRIMARY KEY (setting_id)
 ) ENGINE=InnoDB");
+$pdo->exec("CREATE TABLE IF NOT EXISTS monitoring_settings (
+    setting_id TINYINT UNSIGNED NOT NULL,
+    refresh_interval_seconds SMALLINT UNSIGNED NOT NULL DEFAULT 10,
+    PRIMARY KEY (setting_id)
+) ENGINE=InnoDB");
 
 if ($method === 'GET') {
+    if ($deviceConfigRequest) {
+        $deviceSettings = $pdo->query('SELECT device_token FROM device_settings WHERE setting_id = 1')->fetch();
+        $providedToken = $_SERVER['HTTP_X_DEVICE_TOKEN'] ?? '';
+        if (!$deviceSettings || trim((string) $deviceSettings['device_token']) === '') {
+            http_response_code(503);
+            echo json_encode(['error' => 'Device is not paired.']);
+            exit;
+        }
+        if (!hash_equals((string) $deviceSettings['device_token'], $providedToken)) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Forbidden']);
+            exit;
+        }
+
+        echo json_encode(['reading_interval_seconds' => sensor_reading_interval_seconds($pdo)]);
+        exit;
+    }
+
     $heatThresholdValue = $pdo->query('SELECT heat_threshold FROM farm_profile WHERE profile_id = 1')->fetchColumn();
     $heatThreshold = $heatThresholdValue === false ? 32.0 : (float) $heatThresholdValue;
+    $readingIntervalSeconds = sensor_reading_interval_seconds($pdo);
+    $highReadingsCount = sensor_recent_high_readings_count($pdo, $heatThreshold);
     $reading = $pdo->query('SELECT temperature, humidity, recorded_at FROM sensor_logs ORDER BY recorded_at DESC, log_id DESC LIMIT 1')->fetch() ?: null;
     $deviceSettings = $pdo->query('SELECT device_name, device_token FROM device_settings WHERE setting_id = 1')->fetch() ?: null;
     $pairedDeviceName = $deviceSettings && trim((string) $deviceSettings['device_token']) !== ''
@@ -44,7 +70,7 @@ if ($method === 'GET') {
         $presenceReading = $presenceStatement->fetch() ?: null;
     }
 
-    $deviceStatus = sensor_device_status($presenceReading, $pairedDeviceName);
+    $deviceStatus = sensor_device_status($presenceReading, $pairedDeviceName, $readingIntervalSeconds);
     $response = [
         'temperature' => $reading['temperature'] ?? null,
         'humidity' => $reading['humidity'] ?? null,
@@ -58,6 +84,9 @@ if ($method === 'GET') {
         'device_reading_matches' => $deviceStatus['reading_matches_device'],
         'device_age_seconds' => $deviceStatus['age_seconds'],
         'device_last_seen' => $deviceStatus['last_seen'],
+        'device_offline_after_seconds' => $deviceStatus['offline_after_seconds'],
+        'reading_interval_seconds' => $readingIntervalSeconds,
+        'high_readings_count' => $highReadingsCount,
     ];
 
     if ($reading) {
@@ -109,4 +138,7 @@ $statement->execute([
     'humidity' => (float) $humidity,
 ]);
 
-echo json_encode(['status' => 'ok']);
+echo json_encode([
+    'status' => 'ok',
+    'reading_interval_seconds' => sensor_reading_interval_seconds($pdo),
+]);

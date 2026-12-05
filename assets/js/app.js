@@ -807,8 +807,7 @@ if (systemNotice) {
   const noticeTrack = systemNotice.querySelector('.system-notice-track');
   const noticeMessage = systemNotice.querySelector('[data-system-notice-message]');
   const motionPreference = window.matchMedia('(prefers-reduced-motion: no-preference)');
-  const offlineAfterSeconds = Number(systemNotice.dataset.offlineAfterSeconds);
-  const monitoringRefresh = systemNotice.dataset.monitoringRefresh === 'true';
+  let offlineAfterSeconds = Number(systemNotice.dataset.offlineAfterSeconds);
   const canPair = systemNotice.dataset.canPair === 'true';
   let paired = systemNotice.dataset.paired === 'true';
   let readingMatches = systemNotice.dataset.readingMatches === 'true';
@@ -890,6 +889,8 @@ if (systemNotice) {
       || typeof data.device_reading_matches !== 'boolean'
       || !Number.isInteger(data.high_readings_count)
       || data.high_readings_count < 0
+      || !Number.isInteger(data.device_offline_after_seconds)
+      || data.device_offline_after_seconds < 1
       || (nextAge !== null && !Number.isFinite(Number(nextAge)))
       || (data.device_last_seen !== null && typeof data.device_last_seen !== 'string')
     ) {
@@ -900,6 +901,7 @@ if (systemNotice) {
     ageSeconds = nextAge === null ? null : Number(nextAge);
     lastSeen = data.device_last_seen;
     highReadingsCount = data.high_readings_count;
+    offlineAfterSeconds = data.device_offline_after_seconds;
     lastAgeUpdate = Date.now();
     statusUnavailable = false;
     renderNotice();
@@ -912,7 +914,7 @@ if (systemNotice) {
   };
 
   const pollSystemNotice = async () => {
-    if (monitoringRefresh || document.hidden || statusRequestInProgress) return;
+    if (document.hidden || statusRequestInProgress) return;
     statusRequestInProgress = true;
     try {
       const response = await fetch(systemNotice.dataset.endpoint, {
@@ -925,7 +927,7 @@ if (systemNotice) {
       markStatusUnavailable(error);
     } finally {
       statusRequestInProgress = false;
-      if (!monitoringRefresh && !document.hidden) statusTimer = window.setTimeout(pollSystemNotice, 15000);
+      if (!document.hidden) statusTimer = window.setTimeout(pollSystemNotice, 15000);
     }
   };
 
@@ -933,28 +935,15 @@ if (systemNotice) {
   setMotion(motionPreference.matches);
   renderNotice();
   motionPreference.addEventListener?.('change', (event) => setMotion(event.matches));
-  if (monitoringRefresh) {
-    window.addEventListener('swinotech:sensor-status', (event) => {
-      try {
-        updateStatus(event.detail);
-      } catch (error) {
-        markStatusUnavailable(error);
-      }
-    });
-    window.addEventListener('swinotech:sensor-status-error', () => {
-      markStatusUnavailable(new Error('Monitoring sensor refresh failed.'));
-    });
-  } else {
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && statusTimer !== null) {
-        window.clearTimeout(statusTimer);
-        statusTimer = null;
-      } else if (!document.hidden && statusTimer === null) {
-        pollSystemNotice();
-      }
-    });
-    statusTimer = window.setTimeout(pollSystemNotice, 15000);
-  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && statusTimer !== null) {
+      window.clearTimeout(statusTimer);
+      statusTimer = null;
+    } else if (!document.hidden && statusTimer === null) {
+      pollSystemNotice();
+    }
+  });
+  statusTimer = window.setTimeout(pollSystemNotice, 15000);
   window.addEventListener('resize', () => {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => updateTicker(renderedMessage), 120);

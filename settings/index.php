@@ -13,6 +13,12 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS device_settings (
     device_token VARCHAR(255) NOT NULL,
     PRIMARY KEY (setting_id)
 ) ENGINE=InnoDB");
+$pdo->exec("CREATE TABLE IF NOT EXISTS monitoring_settings (
+    setting_id TINYINT UNSIGNED NOT NULL,
+    refresh_interval_seconds SMALLINT UNSIGNED NOT NULL DEFAULT 10,
+    PRIMARY KEY (setting_id)
+) ENGINE=InnoDB");
+$readingIntervalSeconds = sensor_reading_interval_seconds($pdo);
 $deviceStatement = $pdo->query('SELECT device_name, device_token FROM device_settings WHERE setting_id = 1');
 $device = $deviceStatement->fetch() ?: ['device_name' => '', 'device_token' => ''];
 $pairedDeviceName = trim((string) $device['device_token']) !== '' ? (string) $device['device_name'] : null;
@@ -28,7 +34,7 @@ if ($pairedDeviceName !== null) {
     $presenceStatement->execute(['device_name' => $pairedDeviceName]);
     $presenceReading = $presenceStatement->fetch() ?: null;
 }
-$devicePresence = sensor_device_status($presenceReading, $pairedDeviceName);
+$devicePresence = sensor_device_status($presenceReading, $pairedDeviceName, $readingIntervalSeconds);
 $currentUser = ['username' => (string) ($_SESSION['username'] ?? '')];
 $profileError = null;
 $credentialError = null;
@@ -195,7 +201,7 @@ require __DIR__ . '/../includes/header.php';
     <div class="col-12">
         <div class="card">
             <div class="settings-card-heading"><h3 class="section-title">Device integration</h3><span class="metric-icon metric-success"><i data-lucide="cpu" aria-hidden="true"></i></span></div>
-            <div class="section-note mb-3">A saved token means the device is paired, not necessarily online. Online status requires a report from this device within the last <?= SENSOR_DEVICE_OFFLINE_AFTER_SECONDS ?> seconds; it is inferred from sensor readings rather than a direct network ping.</div>
+            <div class="section-note mb-3">A saved token means the device is paired, not necessarily online. Online status requires a report within the last <?= $devicePresence['offline_after_seconds'] ?> seconds, based on the saved ESP32 reading interval.</div>
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                 <span class="chip <?= $devicePresence['paired'] ? 'chip-success' : 'chip-neutral' ?>" id="settings-device-pair-status"><?= $devicePresence['paired'] ? 'Paired' : 'Not paired' ?></span>
                 <span class="chip <?= $devicePresence['online'] ? 'chip-success' : 'chip-danger' ?>" id="settings-device-connection-status"><?= $devicePresence['online'] ? 'Online' : 'Offline' ?></span>
@@ -257,6 +263,7 @@ let secondsSincePairedDeviceReading = <?= json_encode($devicePresence['age_secon
 let pairedDeviceIsConfigured = <?= json_encode($devicePresence['paired']) ?>;
 let pairedDeviceHasReported = <?= json_encode($devicePresence['reading_matches_device']) ?>;
 let pairedDeviceReportedAt = <?= json_encode($devicePresence['last_seen']) ?>;
+let deviceOfflineAfterSeconds = <?= json_encode($devicePresence['offline_after_seconds']) ?>;
 let statusUnavailable = false;
 let statusTimer = null;
 let statusRequestInProgress = false;
@@ -271,7 +278,7 @@ function renderDeviceStatus() {
         && pairedDeviceHasReported
         && secondsSincePairedDeviceReading !== null
         && secondsSincePairedDeviceReading >= 0
-        && secondsSincePairedDeviceReading <= <?= SENSOR_DEVICE_OFFLINE_AFTER_SECONDS ?>;
+        && secondsSincePairedDeviceReading <= deviceOfflineAfterSeconds;
     pairStatus.textContent = pairedDeviceIsConfigured ? 'Paired' : 'Not paired';
     pairStatus.className = `chip ${pairedDeviceIsConfigured ? 'chip-success' : 'chip-neutral'}`;
     connectionStatus.textContent = isOnline ? 'Online' : 'Offline';
@@ -292,6 +299,9 @@ async function refreshDeviceStatus() {
         pairedDeviceHasReported = reading.device_reading_matches === true;
         secondsSincePairedDeviceReading = reading.device_age_seconds === null ? null : Number(reading.device_age_seconds);
         pairedDeviceReportedAt = reading.device_last_seen;
+        if (Number.isInteger(reading.device_offline_after_seconds) && reading.device_offline_after_seconds > 0) {
+            deviceOfflineAfterSeconds = reading.device_offline_after_seconds;
+        }
         renderDeviceStatus();
     } catch (error) {
         console.error('Unable to refresh device status:', error);
