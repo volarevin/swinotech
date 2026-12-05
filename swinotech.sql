@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Generation Time: Dec 04, 2026 at 10:27 AM
+-- Generation Time: Dec 05, 2026 at 12:41 PM
 -- Server version: 8.4.3
 -- PHP Version: 8.3.30
 
@@ -119,7 +119,23 @@ INSERT INTO `audit_logs` (`log_id`, `user_id`, `action_description`, `before_val
 (89, 3, 'Logged out', NULL, NULL, '2026-12-04 06:31:18'),
 (90, 1, 'Logged in', NULL, NULL, '2026-12-04 06:31:21'),
 (91, 1, 'Logged out', NULL, NULL, '2026-12-04 07:46:21'),
-(92, 1, 'Logged out', NULL, NULL, '2026-12-04 09:20:45');
+(92, 1, 'Logged out', NULL, NULL, '2026-12-04 09:20:45'),
+(93, 1, 'Logged in', NULL, NULL, '2026-12-05 11:52:06'),
+(94, 1, 'Logged out', NULL, NULL, '2026-12-05 12:29:35'),
+(95, 3, 'Logged in', NULL, NULL, '2026-12-05 12:29:39'),
+(96, 3, 'Updated pig S-013', 'Tag: I-010; Category: sow; Weight: 27.00 kg; Pen: Pen 12; Status: dead', 'Tag: S-013; Category: sow; Weight: 27.00 kg; Pen: Pen 12; Status: dead', '2026-12-05 12:30:02'),
+(97, 3, 'Updated pig S-014', 'Tag: I-009; Category: sow; Weight: 26.00 kg; Pen: Pen 12; Status: active', 'Tag: S-014; Category: sow; Weight: 26.00 kg; Pen: Pen 12; Status: active', '2026-12-05 12:30:12'),
+(98, 3, 'Updated pig S-015', 'Tag: I-008; Category: sow; Weight: 25.00 kg; Pen: Pen 12; Status: active', 'Tag: S-015; Category: sow; Weight: 25.00 kg; Pen: Pen 12; Status: active', '2026-12-05 12:30:20'),
+(99, 3, 'Updated pig S-016', 'Tag: I-007; Category: sow; Weight: 24.00 kg; Pen: Pen 12; Status: active', 'Tag: S-016; Category: sow; Weight: 24.00 kg; Pen: Pen 12; Status: active', '2026-12-05 12:30:29'),
+(100, 3, 'Updated pig S-017', 'Tag: I-006; Category: sow; Weight: 23.00 kg; Pen: Pen 11; Status: active', 'Tag: S-017; Category: sow; Weight: 23.00 kg; Pen: Pen 11; Status: active', '2026-12-05 12:30:36'),
+(101, 3, 'Updated pig S-018', 'Tag: I-005; Category: sow; Weight: 22.00 kg; Pen: Pen 11; Status: active', 'Tag: S-018; Category: sow; Weight: 22.00 kg; Pen: Pen 11; Status: active', '2026-12-05 12:30:44'),
+(102, 3, 'Marked pig I-004 as dead', NULL, NULL, '2026-12-05 12:30:50'),
+(103, 3, 'Updated pig S-019', 'Tag: I-004; Category: sow; Weight: 20.00 kg; Pen: Pen 11; Status: dead', 'Tag: S-019; Category: sow; Weight: 20.00 kg; Pen: Pen 11; Status: dead', '2026-12-05 12:31:26'),
+(104, 3, 'Updated pig S-020', 'Tag: I-003; Category: sow; Weight: 19.00 kg; Pen: Pen 11; Status: active', 'Tag: S-020; Category: sow; Weight: 19.00 kg; Pen: Pen 11; Status: active', '2026-12-05 12:31:41'),
+(105, 3, 'Updated pig S-021', 'Tag: I-002; Category: sow; Weight: 21.00 kg; Pen: Pen 7; Status: active', 'Tag: S-021; Category: sow; Weight: 21.00 kg; Pen: Pen 7; Status: active', '2026-12-05 12:31:48'),
+(106, 3, 'Updated pig S-022', 'Tag: I-001; Category: sow; Weight: 18.00 kg; Pen: Pen 6; Status: active', 'Tag: S-022; Category: sow; Weight: 18.00 kg; Pen: Pen 6; Status: active', '2026-12-05 12:31:54'),
+(107, 3, 'Logged out', NULL, NULL, '2026-12-05 12:32:15'),
+(108, 1, 'Logged in', NULL, NULL, '2026-12-05 12:32:18');
 
 -- --------------------------------------------------------
 
@@ -171,14 +187,72 @@ INSERT INTO `farm_profile` (`profile_id`, `farm_name`, `owner_name`, `location`,
 CREATE TABLE `monitoring_settings` (
   `setting_id` tinyint UNSIGNED NOT NULL,
   `refresh_interval_seconds` smallint UNSIGNED NOT NULL DEFAULT '10'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 --
 -- Dumping data for table `monitoring_settings`
 --
 
 INSERT INTO `monitoring_settings` (`setting_id`, `refresh_interval_seconds`) VALUES
-(1, 30);
+(1, 10);
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `notifications`
+--
+
+CREATE TABLE `notifications` (
+  `notification_id` int UNSIGNED NOT NULL,
+  `user_id` int UNSIGNED NOT NULL,
+  `event_type` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `title` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `message` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `icon` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tone` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `href` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `read_at` timestamp NULL DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `notifications`
+--
+
+INSERT INTO `notifications` (`notification_id`, `user_id`, `event_type`, `title`, `message`, `icon`, `tone`, `href`, `created_at`, `read_at`) VALUES
+(1, 1, 'pig_updated', 'Sow record updated', 'S-013 · Sow · 27.00 kg · Pen 12', 'heart-pulse', 'brand', 'pigs/edit.php?id=124', '2026-12-05 12:30:02', NULL),
+(2, 2, 'pig_updated', 'Sow record updated', 'S-013 · Sow · 27.00 kg · Pen 12', 'heart-pulse', 'brand', 'pigs/edit.php?id=124', '2026-12-05 12:30:02', NULL),
+(3, 3, 'pig_updated', 'Sow record updated', 'S-013 · Sow · 27.00 kg · Pen 12', 'heart-pulse', 'brand', 'pigs/edit.php?id=124', '2026-12-05 12:30:02', '2026-12-05 12:32:10'),
+(4, 1, 'pig_updated', 'Sow record updated', 'S-014 · Sow · 26.00 kg · Pen 12', 'heart-pulse', 'brand', 'pigs/edit.php?id=123', '2026-12-05 12:30:12', NULL),
+(5, 2, 'pig_updated', 'Sow record updated', 'S-014 · Sow · 26.00 kg · Pen 12', 'heart-pulse', 'brand', 'pigs/edit.php?id=123', '2026-12-05 12:30:12', NULL),
+(6, 3, 'pig_updated', 'Sow record updated', 'S-014 · Sow · 26.00 kg · Pen 12', 'heart-pulse', 'brand', 'pigs/edit.php?id=123', '2026-12-05 12:30:12', '2026-12-05 12:32:10'),
+(7, 1, 'pig_updated', 'Sow record updated', 'S-015 · Sow · 25.00 kg · Pen 12', 'heart-pulse', 'brand', 'pigs/edit.php?id=122', '2026-12-05 12:30:20', NULL),
+(8, 2, 'pig_updated', 'Sow record updated', 'S-015 · Sow · 25.00 kg · Pen 12', 'heart-pulse', 'brand', 'pigs/edit.php?id=122', '2026-12-05 12:30:20', NULL),
+(9, 3, 'pig_updated', 'Sow record updated', 'S-015 · Sow · 25.00 kg · Pen 12', 'heart-pulse', 'brand', 'pigs/edit.php?id=122', '2026-12-05 12:30:20', '2026-12-05 12:32:10'),
+(10, 1, 'pig_updated', 'Sow record updated', 'S-016 · Sow · 24.00 kg · Pen 12', 'heart-pulse', 'brand', 'pigs/edit.php?id=121', '2026-12-05 12:30:29', NULL),
+(11, 2, 'pig_updated', 'Sow record updated', 'S-016 · Sow · 24.00 kg · Pen 12', 'heart-pulse', 'brand', 'pigs/edit.php?id=121', '2026-12-05 12:30:29', NULL),
+(12, 3, 'pig_updated', 'Sow record updated', 'S-016 · Sow · 24.00 kg · Pen 12', 'heart-pulse', 'brand', 'pigs/edit.php?id=121', '2026-12-05 12:30:29', '2026-12-05 12:32:09'),
+(13, 1, 'pig_updated', 'Sow record updated', 'S-017 · Sow · 23.00 kg · Pen 11', 'heart-pulse', 'brand', 'pigs/edit.php?id=120', '2026-12-05 12:30:36', NULL),
+(14, 2, 'pig_updated', 'Sow record updated', 'S-017 · Sow · 23.00 kg · Pen 11', 'heart-pulse', 'brand', 'pigs/edit.php?id=120', '2026-12-05 12:30:36', NULL),
+(15, 3, 'pig_updated', 'Sow record updated', 'S-017 · Sow · 23.00 kg · Pen 11', 'heart-pulse', 'brand', 'pigs/edit.php?id=120', '2026-12-05 12:30:36', '2026-12-05 12:32:09'),
+(16, 1, 'pig_updated', 'Sow record updated', 'S-018 · Sow · 22.00 kg · Pen 11', 'heart-pulse', 'brand', 'pigs/edit.php?id=119', '2026-12-05 12:30:44', NULL),
+(17, 2, 'pig_updated', 'Sow record updated', 'S-018 · Sow · 22.00 kg · Pen 11', 'heart-pulse', 'brand', 'pigs/edit.php?id=119', '2026-12-05 12:30:44', NULL),
+(18, 3, 'pig_updated', 'Sow record updated', 'S-018 · Sow · 22.00 kg · Pen 11', 'heart-pulse', 'brand', 'pigs/edit.php?id=119', '2026-12-05 12:30:44', '2026-12-05 12:32:08'),
+(19, 1, 'pig_dead', 'Sow marked dead', 'I-004 · Sow · 20.00 kg · Pen 11', 'heart-crack', 'danger', 'pigs/edit.php?id=118', '2026-12-05 12:30:50', NULL),
+(20, 2, 'pig_dead', 'Sow marked dead', 'I-004 · Sow · 20.00 kg · Pen 11', 'heart-crack', 'danger', 'pigs/edit.php?id=118', '2026-12-05 12:30:50', NULL),
+(21, 3, 'pig_dead', 'Sow marked dead', 'I-004 · Sow · 20.00 kg · Pen 11', 'heart-crack', 'danger', 'pigs/edit.php?id=118', '2026-12-05 12:30:50', '2026-12-05 12:32:08'),
+(22, 1, 'pig_updated', 'Sow record updated', 'S-019 · Sow · 20.00 kg · Pen 11', 'heart-pulse', 'brand', 'pigs/edit.php?id=118', '2026-12-05 12:31:26', '2026-12-05 12:33:27'),
+(23, 2, 'pig_updated', 'Sow record updated', 'S-019 · Sow · 20.00 kg · Pen 11', 'heart-pulse', 'brand', 'pigs/edit.php?id=118', '2026-12-05 12:31:26', NULL),
+(24, 3, 'pig_updated', 'Sow record updated', 'S-019 · Sow · 20.00 kg · Pen 11', 'heart-pulse', 'brand', 'pigs/edit.php?id=118', '2026-12-05 12:31:26', '2026-12-05 12:32:08'),
+(25, 1, 'pig_updated', 'Sow record updated', 'S-020 · Sow · 19.00 kg · Pen 11', 'heart-pulse', 'brand', 'pigs/edit.php?id=117', '2026-12-05 12:31:41', NULL),
+(26, 2, 'pig_updated', 'Sow record updated', 'S-020 · Sow · 19.00 kg · Pen 11', 'heart-pulse', 'brand', 'pigs/edit.php?id=117', '2026-12-05 12:31:41', NULL),
+(27, 3, 'pig_updated', 'Sow record updated', 'S-020 · Sow · 19.00 kg · Pen 11', 'heart-pulse', 'brand', 'pigs/edit.php?id=117', '2026-12-05 12:31:41', '2026-12-05 12:32:08'),
+(28, 1, 'pig_updated', 'Sow record updated', 'S-021 · Sow · 21.00 kg · Pen 7', 'heart-pulse', 'brand', 'pigs/edit.php?id=107', '2026-12-05 12:31:48', NULL),
+(29, 2, 'pig_updated', 'Sow record updated', 'S-021 · Sow · 21.00 kg · Pen 7', 'heart-pulse', 'brand', 'pigs/edit.php?id=107', '2026-12-05 12:31:48', NULL),
+(30, 3, 'pig_updated', 'Sow record updated', 'S-021 · Sow · 21.00 kg · Pen 7', 'heart-pulse', 'brand', 'pigs/edit.php?id=107', '2026-12-05 12:31:48', '2026-12-05 12:32:07'),
+(31, 1, 'pig_updated', 'Sow record updated', 'S-022 · Sow · 18.00 kg · Pen 6', 'heart-pulse', 'brand', 'pigs/edit.php?id=106', '2026-12-05 12:31:54', NULL),
+(32, 2, 'pig_updated', 'Sow record updated', 'S-022 · Sow · 18.00 kg · Pen 6', 'heart-pulse', 'brand', 'pigs/edit.php?id=106', '2026-12-05 12:31:54', NULL),
+(33, 3, 'pig_updated', 'Sow record updated', 'S-022 · Sow · 18.00 kg · Pen 6', 'heart-pulse', 'brand', 'pigs/edit.php?id=106', '2026-12-05 12:31:54', '2026-12-05 12:32:07');
 
 -- --------------------------------------------------------
 
@@ -206,8 +280,8 @@ INSERT INTO `pigs` (`pig_id`, `tag_number`, `category`, `weight`, `pen_number`, 
 (103, 'B-003', 'boar', 206.00, 'Pen 3', 'active', '2026-06-05'),
 (104, 'F-001', 'fattener', 96.00, 'Pen 4', 'sold', '2026-06-06'),
 (105, 'F-002', 'fattener', 99.00, 'Pen 5', 'sold', '2026-06-07'),
-(106, 'I-001', 'sow', 18.00, 'Pen 6', 'active', '2026-06-08'),
-(107, 'I-002', 'sow', 21.00, 'Pen 7', 'active', '2026-06-09'),
+(106, 'S-022', 'sow', 18.00, 'Pen 6', 'active', '2026-06-08'),
+(107, 'S-021', 'sow', 21.00, 'Pen 7', 'active', '2026-06-09'),
 (108, 'S-001', 'fattener', 140.00, 'Pen 8', 'active', '2026-06-10'),
 (109, 'S-002', 'fattener', 142.00, 'Pen 8', 'active', '2026-06-11'),
 (110, 'S-003', 'fattener', 145.00, 'Pen 8', 'active', '2026-06-12'),
@@ -217,14 +291,14 @@ INSERT INTO `pigs` (`pig_id`, `tag_number`, `category`, `weight`, `pen_number`, 
 (114, 'F-006', 'fattener', 109.00, 'Pen 9', 'active', '2026-06-16'),
 (115, 'F-007', 'fattener', 112.00, 'Pen 10', 'active', '2026-06-17'),
 (116, 'F-008', 'fattener', 115.00, 'Pen 10', 'active', '2026-06-18'),
-(117, 'I-003', 'sow', 19.00, 'Pen 11', 'active', '2026-06-19'),
-(118, 'I-004', 'sow', 20.00, 'Pen 11', 'active', '2026-06-20'),
-(119, 'I-005', 'sow', 22.00, 'Pen 11', 'active', '2026-06-21'),
-(120, 'I-006', 'sow', 23.00, 'Pen 11', 'active', '2026-06-22'),
-(121, 'I-007', 'sow', 24.00, 'Pen 12', 'active', '2026-06-23'),
-(122, 'I-008', 'sow', 25.00, 'Pen 12', 'active', '2026-06-24'),
-(123, 'I-009', 'sow', 26.00, 'Pen 12', 'active', '2026-06-25'),
-(124, 'I-010', 'sow', 27.00, 'Pen 12', 'dead', '2026-06-26'),
+(117, 'S-020', 'sow', 19.00, 'Pen 11', 'active', '2026-06-19'),
+(118, 'S-019', 'sow', 20.00, 'Pen 11', 'dead', '2026-06-20'),
+(119, 'S-018', 'sow', 22.00, 'Pen 11', 'active', '2026-06-21'),
+(120, 'S-017', 'sow', 23.00, 'Pen 11', 'active', '2026-06-22'),
+(121, 'S-016', 'sow', 24.00, 'Pen 12', 'active', '2026-06-23'),
+(122, 'S-015', 'sow', 25.00, 'Pen 12', 'active', '2026-06-24'),
+(123, 'S-014', 'sow', 26.00, 'Pen 12', 'active', '2026-06-25'),
+(124, 'S-013', 'sow', 27.00, 'Pen 12', 'dead', '2026-06-26'),
 (125, 'S-004', 'fattener', 138.00, 'Pen 13', 'active', '2026-06-27'),
 (126, 'S-005', 'fattener', 141.00, 'Pen 13', 'dead', '2026-06-28'),
 (127, 'S-006', 'sow', 143.00, 'Pen 13', 'active', '2026-06-29'),
@@ -661,27 +735,6 @@ CREATE TABLE `users` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- --------------------------------------------------------
-
---
--- Table structure for table `notifications`
---
-
-CREATE TABLE `notifications` (
-  `notification_id` int UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_id` int UNSIGNED NOT NULL,
-  `event_type` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `title` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `message` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `icon` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `tone` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `href` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `read_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`notification_id`),
-  KEY `idx_notifications_user_read_created` (`user_id`,`read_at`,`created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 --
 -- Dumping data for table `users`
 --
@@ -720,6 +773,13 @@ ALTER TABLE `farm_profile`
 --
 ALTER TABLE `monitoring_settings`
   ADD PRIMARY KEY (`setting_id`);
+
+--
+-- Indexes for table `notifications`
+--
+ALTER TABLE `notifications`
+  ADD PRIMARY KEY (`notification_id`),
+  ADD KEY `idx_notifications_user_read_created` (`user_id`,`read_at`,`created_at`);
 
 --
 -- Indexes for table `pigs`
@@ -770,7 +830,13 @@ ALTER TABLE `users`
 -- AUTO_INCREMENT for table `audit_logs`
 --
 ALTER TABLE `audit_logs`
-  MODIFY `log_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=93;
+  MODIFY `log_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=109;
+
+--
+-- AUTO_INCREMENT for table `notifications`
+--
+ALTER TABLE `notifications`
+  MODIFY `notification_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=34;
 
 --
 -- AUTO_INCREMENT for table `pigs`
