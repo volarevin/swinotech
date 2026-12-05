@@ -3,13 +3,16 @@ require __DIR__ . '/includes/auth.php';
 require_login();
 require __DIR__ . '/includes/db.php';
 require __DIR__ . '/includes/dashboard-data.php';
+require_once __DIR__ . '/includes/notifications.php';
 
 $pageTitle = 'Dashboard';
 $pageScript = 'dashboard.js';
 $role = $_SESSION['role'] ?? 'staff';
 $profile = dashboard_profile($pdo);
 $stats = dashboard_stats($pdo);
-$notifications = dashboard_notifications($pdo, $profile, $role);
+notifications_ensure_schema($pdo);
+$notifications = notifications_unread($pdo, (int) $_SESSION['user_id'], $role, null);
+$notificationCount = notifications_unread_count($pdo, (int) $_SESSION['user_id'], $role);
 $latest = $pdo->query('SELECT temperature, humidity, recorded_at FROM sensor_logs ORDER BY recorded_at DESC LIMIT 1')->fetch() ?: ['temperature' => '—', 'humidity' => '—', 'recorded_at' => null];
 $recentSales = $role === 'admin'
     ? $pdo->query("SELECT sale_id, buyer_name, sale_date, total_amount FROM sales ORDER BY sale_date DESC, sale_id DESC LIMIT 5")->fetchAll()
@@ -58,6 +61,24 @@ require __DIR__ . '/includes/header.php';
 <div class="row g-3 mt-1">
     <div class="col-xl-4"><div class="card h-100"><div class="d-flex justify-content-between align-items-start"><div><h3 class="section-title">Barn environment</h3><div class="section-note">Latest ESP32 + DHT22 reading</div></div><span id="sensor-status" class="chip chip-success">Connected</span></div><div class="environment-bars mt-3"><div class="environment-bar"><div class="environment-bar-head"><strong>Temperature</strong><span class="environment-bar-value" id="sensor-temp"><?= e($latest['temperature']) ?><?= is_numeric($latest['temperature']) ? ' °C' : '' ?></span></div><div class="environment-track"><span class="environment-fill temperature" id="sensor-temp-bar" style="width: <?= is_numeric($latest['temperature']) ? min(100, max(0, ((float) $latest['temperature'] / 60) * 100)) : 0 ?>%"></span></div><div class="environment-scale"><span>0°C</span><span>60°C</span></div><div class="environment-guidance">Heat-stress threshold: above <?= e($profile['heat_threshold']) ?>°C</div></div><div class="environment-bar"><div class="environment-bar-head"><strong>Air humidity</strong><span class="environment-bar-value" id="sensor-humid"><?= e($latest['humidity']) ?><?= is_numeric($latest['humidity']) ? ' %' : '' ?></span></div><div class="environment-track"><span class="environment-fill humidity" id="sensor-humid-bar" style="width: <?= is_numeric($latest['humidity']) ? min(100, max(0, (float) $latest['humidity'])) : 0 ?>%"></span></div><div class="environment-scale"><span>0%</span><span>100%</span></div><div class="environment-guidance">Comfortable range 60–80%</div></div></div><div id="heat-alert" class="alert alert-danger mt-3 d-none">Heat-stress threshold exceeded. Check the affected pen.</div><div class="section-note mt-3">Updated <span id="sensor-time"><?= e($latest['recorded_at'] ?? 'No readings yet') ?></span></div></div></div>
     <div class="col-xl-4"><div class="card h-100 population-card"><div class="d-flex justify-content-between align-items-start gap-2"><div><h3 class="section-title">Herd population</h3><div class="section-note">Active pigs by category</div></div><button class="btn btn-sm chart-switch dashboard-pill-population" type="button" data-chart-switch aria-pressed="true">Bar view</button></div><?php $populationMax = max(1, (int) max($stats['boar'], $stats['fattener'], $stats['sow'], $stats['piglet'])); $populationCount = $stats['boar'] + $stats['fattener'] + $stats['sow'] + $stats['piglet']; $populationTotal = max(1, $populationCount); ?><div class="population-bars" data-population-bars hidden><div class="population-bar"><div class="population-bar-head"><span>Fatteners</span><strong><?= number_format($stats['fattener']) ?></strong></div><div class="population-track"><span class="population-fill fattener" style="width: <?= ($stats['fattener'] / $populationMax) * 100 ?>%"></span></div></div><div class="population-bar"><div class="population-bar-head"><span>Sows</span><strong><?= number_format($stats['sow']) ?></strong></div><div class="population-track"><span class="population-fill sow" style="width: <?= ($stats['sow'] / $populationMax) * 100 ?>%"></span></div></div><div class="population-bar"><div class="population-bar-head"><span>Boars</span><strong><?= number_format($stats['boar']) ?></strong></div><div class="population-track"><span class="population-fill boar" style="width: <?= ($stats['boar'] / $populationMax) * 100 ?>%"></span></div></div><div class="population-bar"><div class="population-bar-head"><span>Piglets</span><strong><?= number_format($stats['piglet']) ?></strong></div><div class="population-track"><span class="population-fill piglet" style="width: <?= ($stats['piglet'] / $populationMax) * 100 ?>%"></span></div></div></div><div class="population-donut-wrap" data-population-donut><div class="population-donut<?= $populationCount === 0 ? ' is-empty' : '' ?>" style="--fattener: <?= ($stats['fattener'] / $populationTotal) * 100 ?>%; --sow: <?= ($stats['sow'] / $populationTotal) * 100 ?>%; --boar: <?= ($stats['boar'] / $populationTotal) * 100 ?>%"></div><div class="population-legend"><span><i class="legend-dot fattener"></i>Fatteners <?= number_format($stats['fattener']) ?></span><span><i class="legend-dot sow"></i>Sows <?= number_format($stats['sow']) ?></span><span><i class="legend-dot boar"></i>Boars <?= number_format($stats['boar']) ?></span><span><i class="legend-dot piglet"></i>Piglets <?= number_format($stats['piglet']) ?></span></div></div></div></div>
-    <div class="col-xl-4"><div class="card h-100"><div class="d-flex justify-content-between align-items-start gap-2"><div><h3 class="section-title">Alerts</h3><div class="section-note mb-3"><?= count($notifications) ?> items need attention</div></div><span class="chip chip-danger alert-count-pill"><?= count($notifications) ?></span></div><div class="dashboard-list"><?php if (!$notifications): ?><div class="empty-state">Everything is under control.</div><?php else: foreach (array_slice($notifications, 0, 4) as $alert): ?><a class="dashboard-list-item" href="<?= BASE_URL . '/' . e($alert['href']) ?>"><span class="metric-icon metric-<?= e($alert['tone']) ?>"><i data-lucide="<?= e($alert['icon']) ?>" aria-hidden="true"></i></span><span><strong><?= e($alert['title']) ?></strong><small><?= e($alert['meta']) ?></small></span></a><?php endforeach; endif; ?></div></div></div>
+    <div class="col-xl-4">
+        <div class="card h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div><h3 class="section-title">Notifications</h3><div class="section-note mb-3"><span data-notification-count><?= $notificationCount ?></span> unread notifications</div></div>
+                <div class="notification-toolbar">
+                    <span class="chip chip-danger alert-count-pill" data-notification-count><?= $notificationCount ?></span>
+                    <form method="post" action="<?= BASE_URL ?>/notifications/read-all.php" data-notification-read-all-form<?= $notificationCount === 0 ? ' hidden' : '' ?>>
+                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                        <button class="btn btn-sm btn-outline-secondary notification-mark-all" type="submit">Mark all as read</button>
+                        <span class="visually-hidden" role="status" data-notification-all-error></span>
+                    </form>
+                </div>
+            </div>
+            <div class="notification-list notification-list--scrollable" role="region" aria-label="Unread notifications" tabindex="0">
+                <?php foreach ($notifications as $notification): $variant = 'dashboard'; require __DIR__ . '/includes/notification-item.php'; endforeach; ?>
+                <div class="empty-state" data-notification-empty<?= $notifications ? ' hidden' : '' ?>>No unread notifications.</div>
+            </div>
+        </div>
+    </div>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>

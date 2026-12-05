@@ -2,6 +2,8 @@
 require __DIR__ . '/../includes/auth.php';
 require_role('admin');
 require __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/notifications.php';
+notifications_ensure_schema($pdo);
 
 $pageTitle = 'Create sale';
 $error = null;
@@ -45,6 +47,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $finish = $pdo->prepare('UPDATE sales SET total_amount = :total WHERE sale_id = :sale');
             $finish->execute(['total' => $total, 'sale' => $saleId]);
+            notification_publish(
+                $pdo,
+                'sale_created',
+                'Sale #' . sale_reference($saleId) . ' recorded',
+                $buyer . ' · ₱' . number_format($total, 2) . ' · ' . date('M j, Y', strtotime($date)),
+                'receipt-text',
+                'success',
+                'sales/view.php?id=' . $saleId,
+                'admin'
+            );
             $pdo->commit();
             require __DIR__ . '/../includes/audit.php';
             audit_log($pdo, "Created sale #{$saleId} to buyer {$buyer} for ₱{$total}");

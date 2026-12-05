@@ -3,6 +3,8 @@ require __DIR__ . '/../includes/auth.php';
 require_login();
 require __DIR__ . '/../includes/db.php';
 require __DIR__ . '/../includes/pig-tags.php';
+require_once __DIR__ . '/../includes/notifications.php';
+notifications_ensure_schema($pdo);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -146,6 +148,15 @@ try {
         "Marked sow record #{$id} as {$statusLabel}",
         "Status: {$recordBefore['status']}; Piglets: {$recordBefore['piglets_born']}",
         'Status: ' . $status . '; Piglets: ' . ($status === 'failed' ? 0 : $piglets)
+    );
+    notification_publish(
+        $pdo,
+        $status === 'farrowed' ? 'sow_farrowed' : 'sow_failed',
+        $status === 'farrowed' ? 'Sow farrowed' : 'Sow breeding cycle failed',
+        $recordBefore['tag_number'] . ($status === 'farrowed' ? ' · ' . $piglets . ' piglets recorded' : ' · Breeding record marked failed'),
+        $status === 'farrowed' ? 'baby' : 'triangle-alert',
+        $status === 'farrowed' ? 'success' : 'warning',
+        'sows/edit.php?id=' . $id
     );
     $pdo->commit();
 } catch (PDOException $exception) {

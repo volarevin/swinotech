@@ -282,7 +282,94 @@ document.querySelectorAll('[data-alert-toggle]').forEach((toggle) => {
     });
     menu.addEventListener('click', (event) => event.stopPropagation());
   });
+
   menu.addEventListener('click', (event) => event.stopPropagation());
+});
+
+document.addEventListener('submit', async (event) => {
+  const form = event.target.closest('[data-notification-read-form]');
+  if (!form) return;
+  event.preventDefault();
+  const button = form.querySelector('button[type="submit"]');
+  const errorMessage = form.querySelector('[data-notification-error]');
+  const notificationId = form.closest('[data-notification]')?.dataset.notificationId;
+  if (!button || !errorMessage || !notificationId) return;
+  button.disabled = true;
+  errorMessage.textContent = '';
+
+  try {
+    const response = await fetch(form.action, {
+      method: 'POST',
+      body: new FormData(form),
+      headers: { Accept: 'application/json' }
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error('Unable to mark this notification as read.');
+
+    document.querySelectorAll('[data-notification]').forEach((item) => {
+      if (item.dataset.notificationId === notificationId) item.remove();
+    });
+    let remainingUnread = 0;
+    document.querySelectorAll('[data-notification-count]').forEach((count) => {
+      remainingUnread = Math.max(0, (Number(count.textContent) || 0) - 1);
+      count.textContent = String(remainingUnread);
+    });
+    document.querySelectorAll('.alert-count[data-notification-count]').forEach((badge) => {
+      badge.hidden = Number(badge.textContent) === 0;
+    });
+    if (remainingUnread === 0) {
+      document.querySelectorAll('[data-notification-read-all-form]').forEach((form) => { form.hidden = true; });
+    }
+    document.querySelectorAll('.notification-list').forEach((list) => {
+      const emptyState = list.querySelector('[data-notification-empty]');
+      if (!emptyState) return;
+      const noVisibleItems = list.querySelector('[data-notification]') === null;
+      emptyState.hidden = !noVisibleItems;
+      if (noVisibleItems) {
+        emptyState.textContent = remainingUnread > 0
+          ? 'More unread notifications are available. Refresh to see the latest list.'
+          : 'No unread notifications.';
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    errorMessage.textContent = 'Could not mark this notification as read. Please try again.';
+    button.disabled = false;
+  }
+});
+
+document.addEventListener('submit', async (event) => {
+  const form = event.target.closest('[data-notification-read-all-form]');
+  if (!form) return;
+  event.preventDefault();
+  const button = form.querySelector('button[type="submit"]');
+  const errorMessage = form.querySelector('[data-notification-all-error]');
+  if (!button || !errorMessage) return;
+  button.disabled = true;
+  errorMessage.textContent = '';
+
+  try {
+    const response = await fetch(form.action, {
+      method: 'POST',
+      body: new FormData(form),
+      headers: { Accept: 'application/json' }
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error('Unable to mark all notifications as read.');
+
+    document.querySelectorAll('[data-notification]').forEach((item) => item.remove());
+    document.querySelectorAll('[data-notification-count]').forEach((count) => { count.textContent = '0'; });
+    document.querySelectorAll('.alert-count[data-notification-count]').forEach((badge) => { badge.hidden = true; });
+    document.querySelectorAll('[data-notification-read-all-form]').forEach((readAllForm) => { readAllForm.hidden = true; });
+    document.querySelectorAll('[data-notification-empty]').forEach((emptyState) => {
+      emptyState.textContent = 'No unread notifications.';
+      emptyState.hidden = false;
+    });
+  } catch (error) {
+    console.error(error);
+    errorMessage.textContent = 'Could not mark all notifications as read. Please try again.';
+    button.disabled = false;
+  }
 });
 
 const calendarDateKey = (date) => {

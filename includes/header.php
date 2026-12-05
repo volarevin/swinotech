@@ -27,14 +27,18 @@ if ($basePath !== '' && str_starts_with($currentPath, $basePath . '/')) {
 }
 $currentSection = str_contains($currentPath, '/') ? strstr($currentPath, '/', true) : $currentPath;
 $isDashboard = basename($currentPath) === 'dashboard.php';
-$headerAlerts = [];
+$headerNotifications = [];
+$headerNotificationCount = 0;
 $calendarEvents = [];
 $systemNotice = null;
 if (isset($pdo)) {
     require_once __DIR__ . '/dashboard-data.php';
+    require_once __DIR__ . '/notifications.php';
     require_once __DIR__ . '/sensor-device-status.php';
+    notifications_ensure_schema($pdo);
     $headerFarmProfile = dashboard_profile($pdo);
-    $headerAlerts = dashboard_notifications($pdo, $headerFarmProfile, $role);
+    $headerNotifications = notifications_unread($pdo, (int) $_SESSION['user_id'], $role, null);
+    $headerNotificationCount = notifications_unread_count($pdo, (int) $_SESSION['user_id'], $role);
     $calendarEvents = $pdo->query("SELECT s.sow_record_id, p.tag_number, s.expected_farrowing_date
         FROM sow_records s JOIN pigs p ON p.pig_id = s.pig_id
         WHERE s.status = 'pregnant' AND s.expected_farrowing_date IS NOT NULL
@@ -77,20 +81,20 @@ if (isset($pdo)) {
     ];
     if (!$devicePresence['paired']) {
         $noticeMessage = $role === 'admin'
-            ? 'Sensor device is not paired. Please pair it in Settings.'
-            : 'Sensor device is not paired. Please ask an administrator to pair it in Settings.';
+            ? 'Sensor not paired.'
+            : 'Sensor not paired · ask an administrator to pair it.';
     } elseif (!$devicePresence['online']) {
         $lastReport = $devicePresence['last_seen']
             ? date('M j, g:i a', strtotime((string) $devicePresence['last_seen']))
-            : 'no report received';
-        $noticeMessage = 'Sensor device is offline. Last report: ' . $lastReport . '.';
+            : 'no report yet';
+        $noticeMessage = 'Sensor offline · last report ' . $lastReport . '.';
     } elseif ($highReadingsCount > 0) {
-        $noticeMessage = 'High readings detected: ' . $highReadingsCount . ' in the latest 50 sensor readings.';
+        $noticeMessage = 'Sensor alert · ' . $highReadingsCount . ' high reading' . ($highReadingsCount === 1 ? '' : 's') . '.';
     } else {
-        $noticeMessage = 'System safe: device online and no high readings in the latest 50 sensor readings.';
+        $noticeMessage = 'Sensor online · readings normal.';
     }
     if ($highReadingsCount > 0 && (!$devicePresence['paired'] || !$devicePresence['online'])) {
-        $noticeMessage .= ' ' . $highReadingsCount . ' high readings detected in the latest 50 sensor readings.';
+        $noticeMessage .= ' ' . $highReadingsCount . ' high reading' . ($highReadingsCount === 1 ? '' : 's') . '.';
     }
     $systemNotice['message'] = $noticeMessage;
 }
@@ -154,7 +158,26 @@ if (isset($pdo)) {
                     <section class="calendar-day-details" aria-live="polite"><div class="calendar-day-heading"><i data-lucide="calendar-check-2" aria-hidden="true"></i><strong data-calendar-selected-date></strong></div><div data-calendar-events-list></div></section>
                 </div>
             </div>
-            <div class="alerts-control"><button class="icon-button" type="button" aria-label="Open alerts" aria-expanded="false" data-alert-toggle><i data-lucide="bell" aria-hidden="true"></i><?php if ($headerAlerts): ?><span class="alert-count"><?= count($headerAlerts) ?></span><?php endif; ?></button><div class="alerts-dropdown" data-alert-menu hidden><div class="alerts-dropdown-head"><strong>Alerts</strong><span><?= count($headerAlerts) ?> active</span></div><?php if (!$headerAlerts): ?><p class="empty-state">Everything is under control.</p><?php else: foreach (array_slice($headerAlerts, 0, 5) as $alert): ?><a href="<?= BASE_URL . '/' . e($alert['href']) ?>" class="alert-menu-item"><i data-lucide="<?= e($alert['icon']) ?>" aria-hidden="true"></i><span><strong><?= e($alert['title']) ?></strong><small><?= e($alert['meta']) ?></small></span></a><?php endforeach; endif; ?></div></div>
+            <div class="alerts-control">
+                <button class="icon-button" type="button" aria-label="Open notifications" aria-expanded="false" aria-controls="topbar-notifications" data-alert-toggle>
+                    <i data-lucide="bell" aria-hidden="true"></i>
+                    <span class="alert-count" data-notification-count<?= $headerNotificationCount === 0 ? ' hidden' : '' ?>><?= $headerNotificationCount ?></span>
+                </button>
+                <div class="alerts-dropdown notifications-dropdown" id="topbar-notifications" data-alert-menu hidden>
+                    <div class="alerts-dropdown-head"><strong>Notifications</strong><span><span data-notification-count><?= $headerNotificationCount ?></span> unread</span></div>
+                    <div class="notification-toolbar">
+                        <form method="post" action="<?= BASE_URL ?>/notifications/read-all.php" data-notification-read-all-form<?= $headerNotificationCount === 0 ? ' hidden' : '' ?>>
+                            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                            <button class="btn btn-sm btn-outline-secondary notification-mark-all" type="submit">Mark all as read</button>
+                            <span class="visually-hidden" role="status" data-notification-all-error></span>
+                        </form>
+                    </div>
+                    <div class="notification-list notification-list--scrollable" role="region" aria-label="Unread notifications" tabindex="0">
+                        <?php foreach ($headerNotifications as $notification): $variant = 'menu'; require __DIR__ . '/notification-item.php'; endforeach; ?>
+                        <p class="empty-state" data-notification-empty<?= $headerNotifications ? ' hidden' : '' ?>>No unread notifications.</p>
+                    </div>
+                </div>
+            </div>
             <button class="theme-toggle icon-button" type="button" aria-label="Toggle dark mode" aria-pressed="false" data-theme-toggle><i data-lucide="moon" aria-hidden="true"></i><span class="visually-hidden" data-theme-label>Enable dark mode</span></button>
             <div class="account-control">
                 <button class="icon-button account-toggle" type="button" aria-label="Open account menu for <?= e($username) ?>" aria-expanded="false" aria-controls="account-menu" data-account-toggle>

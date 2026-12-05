@@ -3,6 +3,8 @@ require __DIR__ . '/../includes/auth.php';
 require_login();
 require __DIR__ . '/../includes/db.php';
 require __DIR__ . '/../includes/pig-tags.php';
+require_once __DIR__ . '/../includes/notifications.php';
+notifications_ensure_schema($pdo);
 
 $pageTitle = 'Add Pig';
 $error = null;
@@ -17,6 +19,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!isset($categories[$category])) {
             throw new InvalidArgumentException('Choose a valid pig category.');
         }
+        $status = (string) ($_POST['status'] ?? 'active');
+        if (!in_array($status, ['active', 'sold', 'dead'], true)) {
+            throw new InvalidArgumentException('Choose a valid pig status.');
+        }
         if ($number !== '' && (!ctype_digit($number) || (int) $number < 1 || (int) $number > 999999)) {
             throw new InvalidArgumentException('Tag number must be a whole number between 1 and 999999.');
         }
@@ -26,25 +32,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $prefix = $categories[$category];
         $tagNumber = $number === '' ? next_pig_number($pdo, $prefix) : (int) $number;
         $tag = $prefix . '-' . str_pad((string) $tagNumber, 3, '0', STR_PAD_LEFT);
-        $statement = $pdo->prepare('INSERT INTO pigs (tag_number, category, weight, pen_number, status) VALUES (:tag, :category, :weight, :pen, :status)');
         $penDigits = preg_replace('/^pen[\s-]*/i', '', $penNumber);
         if ($penNumber !== '' && !preg_match('/^\d+$/', (string) $penDigits)) {
             throw new InvalidArgumentException('Pen number must contain digits only, such as 1 or 12.');
         }
+        $pdo->beginTransaction();
+        $statement = $pdo->prepare('INSERT INTO pigs (tag_number, category, weight, pen_number, status) VALUES (:tag, :category, :weight, :pen, :status)');
         $statement->execute([
             'tag' => $tag,
             'category' => $category,
             'weight' => (float) $_POST['weight'],
             'pen' => $penNumber === '' ? null : 'Pen ' . (int) $penDigits,
-            'status' => $_POST['status'] ?? 'active',
+            'status' => $status,
         ]);
+        $pigId = (int) $pdo->lastInsertId();
+        $animalLabel = $category === 'sow' ? 'Sow' : 'Pig';
+        notification_publish(
+            $pdo,
+            'pig_added',
+            $animalLabel . ' added to herd',
+            $tag . ' · ' . ucfirst($category) . ' · ' . number_format((float) $_POST['weight'], 2) . ' kg · ' . ($penNumber === '' ? 'No pen' : 'Pen ' . (int) $penDigits),
+            $category === 'sow' ? 'heart-pulse' : 'piggy-bank',
+            'brand',
+            'pigs/edit.php?id=' . $pigId
+        );
         require __DIR__ . '/../includes/audit.php';
         audit_log($pdo, "Added pig {$tag} ({$category})");
+        $pdo->commit();
         flash('success', 'Pig ' . $tag . ' added to the herd register.');
         redirect('pigs/index.php');
     } catch (InvalidArgumentException $exception) {
         $error = $exception->getMessage();
     } catch (PDOException $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         $error = match ($exception->getCode()) {
             '23000' => 'That tag number is already in use. Leave the number blank or choose another number.',
             '01000' => 'The database does not allow this pig category yet. Run database/add-piglet-category.sql, then try again.',

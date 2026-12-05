@@ -2,6 +2,8 @@
 require __DIR__ . '/../includes/auth.php';
 require_login();
 require __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/notifications.php';
+notifications_ensure_schema($pdo);
 
 $id = (int) ($_GET['id'] ?? $_POST['pig_id'] ?? 0);
 $statement = $pdo->prepare('SELECT * FROM pigs WHERE pig_id = :id');
@@ -41,10 +43,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new InvalidArgumentException('Pen number must contain digits only, such as 1 or 12.');
         }
         $tag = $categories[$category] . '-' . str_pad((string) (int) $tagNumber, 3, '0', STR_PAD_LEFT);
-        $statement = $pdo->prepare('UPDATE pigs SET tag_number = :tag, category = :category, weight = :weight, pen_number = :pen, status = :status WHERE pig_id = :id');
         if (!in_array($status, ['active', 'sold', 'dead'], true)) {
             throw new InvalidArgumentException('Choose a valid pig status.');
         }
+        $pdo->beginTransaction();
+        $statement = $pdo->prepare('UPDATE pigs SET tag_number = :tag, category = :category, weight = :weight, pen_number = :pen, status = :status WHERE pig_id = :id');
         $statement->execute([
             'tag' => $tag,
             'category' => $category,
@@ -53,14 +56,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'status' => $status,
             'id' => $id,
         ]);
+        $markedDead = $status === 'dead' && $pig['status'] !== 'dead';
+        $animalLabel = $category === 'sow' ? 'Sow' : 'Pig';
+        notification_publish(
+            $pdo,
+            $markedDead ? 'pig_dead' : 'pig_updated',
+            $markedDead ? $animalLabel . ' marked dead' : $animalLabel . ' record updated',
+            $tag . ' · ' . ucfirst($category) . ' · ' . number_format((float) $_POST['weight'], 2) . ' kg · Pen ' . (int) $penDigits,
+            $markedDead ? 'heart-crack' : ($category === 'sow' ? 'heart-pulse' : 'piggy-bank'),
+            $markedDead ? 'danger' : 'brand',
+            'pigs/edit.php?id=' . $id
+        );
         require __DIR__ . '/../includes/audit.php';
         audit_log($pdo, "Updated pig {$tag}", "Tag: {$pig['tag_number']}; Category: {$pig['category']}; Weight: {$pig['weight']} kg; Pen: {$pig['pen_number']}; Status: {$pig['status']}", "Tag: {$tag}; Category: {$category}; Weight: {$_POST['weight']} kg; Pen: Pen " . (int) $penDigits . "; Status: {$status}");
+        $pdo->commit();
         flash('success', 'Pig updated as ' . $tag . '.');
         redirect('pigs/index.php');
     } catch (InvalidArgumentException $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         $error = $exception->getMessage();
         $pig = array_merge($pig, $_POST);
     } catch (PDOException $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         $error = $exception->getCode() === '23000' ? 'That tag number is already in use.' : 'Unable to update the pig.';
         $pig = array_merge($pig, $_POST);
     }

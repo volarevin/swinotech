@@ -178,6 +178,41 @@ body, .app-sidebar, .app-main, .topbar, .content, .card, .table-shell, .filter-b
 .dashboard-pill-sales { color: var(--success); background: #21864b18; border-color: #21864b36; text-decoration: none; }
 .dashboard-pill-sales:hover { color: #fff; background: var(--success); border-color: var(--success); }
 .alert-count-pill { min-width: 26px; justify-content: center; padding-inline: 8px; }
+.notification-list { display: grid; gap: 5px; }
+.notification-list--scrollable { max-height: min(60vh, 480px); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.notification-list--scrollable:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--brand); }
+.notifications-dropdown { overflow: hidden; }
+.notifications-dropdown .notification-list--scrollable { max-height: min(60vh, 480px, calc(100dvh - 190px)); }
+.notification-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 3px; min-width: 0; padding: 5px; border-radius: 11px; }
+.notification-item:hover { background: var(--table-stripe); }
+.notification-open-form { min-width: 0; }
+.notification-link { display: flex; align-items: flex-start; gap: 9px; width: 100%; min-width: 0; padding: 5px; border: 0; border-radius: 8px; color: var(--ink); background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.notification-link:hover { color: var(--ink); }
+.notification-link:focus-visible,.notification-read:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.notification-link .metric-icon { flex: 0 0 32px; width: 32px; height: 32px; }
+.notification-copy { display: grid; min-width: 0; }
+.notification-copy strong,.notification-copy small { overflow-wrap: anywhere; }
+.notification-copy strong { font-size: 11px; line-height: 1.4; }
+.notification-copy small { margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+.notification-copy time { margin-top: 4px; color: var(--muted); font-size: 9px; }
+.notification-read { display: grid; place-items: center; width: 30px; height: 30px; margin: 4px 2px 0 0; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); background: var(--surface); }
+.notification-read:hover { color: var(--success); border-color: var(--success); background: color-mix(in srgb, var(--success) 10%, var(--surface)); }
+.notification-read:disabled { opacity: .55; cursor: wait; }
+.notification-read svg { width: 15px; height: 15px; }
+.notification-item--dashboard { border-bottom: 1px solid var(--border); border-radius: 0; }
+.notification-item--dashboard:last-of-type { border-bottom: 0; }
+.notification-item--dashboard .notification-link { padding-inline: 2px; }
+.notification-item--dashboard .notification-read { margin-right: 0; }
+.notifications-dropdown .notification-list { gap: 2px; }
+.notification-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; margin: 0 6px 6px; }
+.notification-toolbar form { margin: 0; }
+.notification-mark-all { padding: 5px 8px !important; color: var(--brand) !important; border-color: color-mix(in srgb, var(--brand) 35%, var(--border)) !important; font-size: 10px !important; white-space: nowrap; }
+.notification-mark-all:hover { color: #fff !important; border-color: var(--brand) !important; background: var(--brand) !important; }
+.notification-mark-all:disabled { opacity: .6; cursor: wait; }
+.notification-list .empty-state { padding: 14px 8px; }
+@media (max-width: 640px) {
+  .notifications-dropdown .notification-list--scrollable { max-height: min(60vh, 480px, calc(100dvh - 180px)); }
+}
 .population-donut-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 190px; margin-top: 12px; }
 .population-donut { width: 148px; height: 148px; flex: 0 0 148px; border-radius: 50%; background: conic-gradient(var(--olive) 0 var(--fattener), var(--clay) var(--fattener) calc(var(--fattener) + var(--sow)), var(--brand) calc(var(--fattener) + var(--sow)) calc(var(--fattener) + var(--sow) + var(--boar)), #5b8d72 calc(var(--fattener) + var(--sow) + var(--boar)) 100%); position: relative; }
 .population-donut.is-empty { background: var(--table-stripe); }

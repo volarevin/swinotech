@@ -10,6 +10,8 @@ SwinoTech is a PHP/MySQL piggery management system for tracking pigs, sows, sale
 4. Update database settings if needed in `includes/db.php`.
 5. Open:
 
+Notifications are stored per user and are created for pig and sow changes; sale notifications are visible to administrators only. Existing databases create the notifications table automatically on first use.
+
 
 #Admin Credentials
    user: admin67

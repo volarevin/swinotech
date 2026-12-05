@@ -2,6 +2,8 @@
 require __DIR__ . '/../includes/auth.php';
 require_login();
 require __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/notifications.php';
+notifications_ensure_schema($pdo);
 
 $id = (int) ($_GET['id'] ?? $_POST['sow_record_id'] ?? 0);
 $statement = $pdo->prepare('SELECT s.*, p.tag_number, p.pen_number FROM sow_records s JOIN pigs p ON p.pig_id = s.pig_id WHERE s.sow_record_id = :id');
@@ -42,13 +44,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('error', 'Mating date is required.');
         redirect('sows/edit.php?id=' . $id);
     }
-    $statement = $pdo->prepare('UPDATE sow_records SET mating_date = :mating_date, expected_farrowing_date = DATE_ADD(:expected_date, INTERVAL 114 DAY) WHERE sow_record_id = :id');
-    $statement->execute(['mating_date' => $matingDate, 'expected_date' => $matingDate, 'id' => $id]);
-    require __DIR__ . '/../includes/audit.php';
-    $expectedDate = (new DateTimeImmutable($matingDate))->modify('+114 days')->format('Y-m-d');
-    audit_log($pdo, "Updated sow record #{$id} for {$record['tag_number']}", "Mating: {$record['mating_date']}; Expected: {$record['expected_farrowing_date']}", "Mating: {$matingDate}; Expected: {$expectedDate}");
-    flash('success', 'Gestation dates updated.');
-    redirect('sows/index.php');
+    try {
+        $pdo->beginTransaction();
+        $statement = $pdo->prepare('UPDATE sow_records SET mating_date = :mating_date, expected_farrowing_date = DATE_ADD(:expected_date, INTERVAL 114 DAY) WHERE sow_record_id = :id');
+        $statement->execute(['mating_date' => $matingDate, 'expected_date' => $matingDate, 'id' => $id]);
+        $expectedDate = (new DateTimeImmutable($matingDate))->modify('+114 days')->format('Y-m-d');
+        notification_publish(
+            $pdo,
+            'sow_updated',
+            'Sow breeding record updated',
+            $record['tag_number'] . ' · Mated ' . date('M j, Y', strtotime($matingDate)) . ' · Due ' . date('M j, Y', strtotime($expectedDate)),
+            'calendar-days',
+            'brand',
+            'sows/edit.php?id=' . $id
+        );
+        require __DIR__ . '/../includes/audit.php';
+        audit_log($pdo, "Updated sow record #{$id} for {$record['tag_number']}", "Mating: {$record['mating_date']}; Expected: {$record['expected_farrowing_date']}", "Mating: {$matingDate}; Expected: {$expectedDate}");
+        $pdo->commit();
+        flash('success', 'Gestation dates updated.');
+        redirect('sows/index.php');
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Unable to update sow record and notification: ' . $exception->getMessage());
+        flash('error', 'Unable to update the gestation dates. No changes were saved.');
+        redirect('sows/edit.php?id=' . $id);
+    }
 }
 require __DIR__ . '/../includes/header.php';
 ?>
