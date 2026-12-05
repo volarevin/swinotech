@@ -2,8 +2,297 @@
 require __DIR__ . '/../includes/auth.php';
 require_role('admin');
 require __DIR__ . '/../includes/db.php';
+require __DIR__ . '/../includes/report-filters.php';
 
 $pageTitle = 'Reports';
+$today = new DateTimeImmutable('today');
+$currentYear = $today->format('Y');
+$currentMonth = $today->format('m');
+$loadSalesPeriod = static function (PDO $pdo, array $periodRange, string $period, bool $includeReceipts = false): array {
+    $bucketExpression = $period === 'yearly'
+        ? "DATE_FORMAT(sale_date, '%Y-%m')"
+        : 'DATE(sale_date)';
+    $filter = report_filter_sql('sale_date', ['from' => null, 'to' => null], $periodRange);
+    $statement = $pdo->prepare(
+        'SELECT ' . $bucketExpression . ' AS period_bucket,
+                COUNT(*) AS sales_count,
+                COALESCE(SUM(total_amount), 0) AS revenue
+         FROM sales' . $filter['sql'] . '
+         GROUP BY period_bucket
+         ORDER BY period_bucket ASC'
+    );
+    $statement->execute($filter['parameters']);
+    $salesByDate = [];
+    foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $salesByDate[$row['period_bucket']] = [
+            'sales_count' => (int) $row['sales_count'],
+            'revenue' => (float) $row['revenue'],
+        ];
+    }
+
+    $receiptsByPeriod = [];
+    if ($includeReceipts) {
+        $receiptStatement = $pdo->prepare(
+            'SELECT ' . $bucketExpression . ' AS period_bucket, sale_id, buyer_name
+             FROM sales' . $filter['sql'] . '
+             ORDER BY sale_date ASC, sale_id ASC'
+        );
+        $receiptStatement->execute($filter['parameters']);
+        foreach ($receiptStatement->fetchAll(PDO::FETCH_ASSOC) as $receipt) {
+            $receiptsByPeriod[$receipt['period_bucket']][] = [
+                'sale_id' => (int) $receipt['sale_id'],
+                'reference' => sale_reference((int) $receipt['sale_id']),
+                'buyer_name' => $receipt['buyer_name'],
+                'url' => BASE_URL . '/sales/view.php?id=' . (int) $receipt['sale_id'],
+            ];
+        }
+    }
+
+    $periodStart = DateTimeImmutable::createFromFormat('!Y-m-d', $periodRange['from']);
+    $buckets = [];
+    $totalRevenue = 0.0;
+    $totalTransactions = 0;
+    $bucketCount = $period === 'yearly' ? 12 : (int) $periodStart->format('t');
+    for ($bucketIndex = 0; $bucketIndex < $bucketCount; $bucketIndex++) {
+        $date = $period === 'yearly'
+            ? $periodStart->modify('+' . $bucketIndex . ' months')
+            : $periodStart->modify('+' . $bucketIndex . ' days');
+        $key = $period === 'yearly' ? $date->format('Y-m') : $date->format('Y-m-d');
+        $sale = $salesByDate[$key] ?? ['sales_count' => 0, 'revenue' => 0.0];
+        $bucket = [
+            'date' => $key,
+            'label' => $period === 'yearly'             ? $date->format('F') : $date->format('M j'),
+            'sales_count' => $sale['sales_count'],
+            'revenue' => $sale['revenue'],
+        ];
+        if ($includeReceipts) {
+            $bucket['receipts'] = $receiptsByPeriod[$key] ?? [];
+        }
+        $buckets[] = $bucket;
+        $totalRevenue += $sale['revenue'];
+        $totalTransactions += $sale['sales_count'];
+    }
+
+    return [
+        'period' => $period,
+        'period_label' => $period === 'yearly' ? $periodStart->format('Y') : $periodStart->format('F Y'),
+        'interval_label' => $period === 'yearly' ? 'Monthly totals' : 'Daily totals',
+        'buckets' => $buckets,
+        'labels' => array_column($buckets, 'label'),
+        'revenues' => array_column($buckets, 'revenue'),
+        'total_revenue' => $totalRevenue,
+        'transactions' => $totalTransactions,
+        'average_sale' => $totalTransactions > 0 ? $totalRevenue / $totalTransactions : 0.0,
+    ];
+};
+$loadEnvironmentPeriod = static function (PDO $pdo, array $periodRange, string $period): array {
+    $bucketExpression = $period === 'yearly'
+        ? "DATE_FORMAT(recorded_at, '%Y-%m')"
+        : 'DATE(recorded_at)';
+    $filter = report_filter_sql('recorded_at', ['from' => null, 'to' => null], $periodRange);
+    $statement = $pdo->prepare(
+        'SELECT ' . $bucketExpression . ' AS period_bucket,
+                ROUND(AVG(temperature), 1) AS temperature,
+                ROUND(AVG(humidity), 1) AS humidity,
+                COUNT(*) AS reading_count
+         FROM sensor_logs' . $filter['sql'] . '
+         GROUP BY period_bucket
+         ORDER BY period_bucket ASC'
+    );
+    $statement->execute($filter['parameters']);
+    $readingsByDate = [];
+    foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $readingsByDate[$row['period_bucket']] = $row;
+    }
+
+    $periodStart = DateTimeImmutable::createFromFormat('!Y-m-d', $periodRange['from']);
+    $buckets = [];
+    $readingCount = 0;
+    $bucketCount = $period === 'yearly' ? 12 : (int) $periodStart->format('t');
+    for ($bucketIndex = 0; $bucketIndex < $bucketCount; $bucketIndex++) {
+        $date = $period === 'yearly'
+            ? $periodStart->modify('+' . $bucketIndex . ' months')
+            : $periodStart->modify('+' . $bucketIndex . ' days');
+        $key = $period === 'yearly' ? $date->format('Y-m') : $date->format('Y-m-d');
+        $reading = $readingsByDate[$key] ?? null;
+        $buckets[] = [
+            'date' => $key,
+            'label' => $period === 'yearly'             ? $date->format('F') : $date->format('M j'),
+            'temperature' => $reading === null ? null : (float) $reading['temperature'],
+            'humidity' => $reading === null ? null : (float) $reading['humidity'],
+            'reading_count' => $reading === null ? 0 : (int) $reading['reading_count'],
+        ];
+        $readingCount += $reading === null ? 0 : (int) $reading['reading_count'];
+    }
+
+    return [
+        'period' => $period,
+        'period_label' => $period === 'yearly' ? $periodStart->format('Y') : $periodStart->format('F Y'),
+        'interval_label' => $period === 'yearly' ? 'Monthly averages' : 'Daily averages',
+        'labels' => array_column($buckets, 'label'),
+        'temperatures' => array_column($buckets, 'temperature'),
+        'humidities' => array_column($buckets, 'humidity'),
+        'reading_count' => $readingCount,
+        'buckets' => $buckets,
+    ];
+};
+
+$resolveReportPeriod = static function (
+    mixed $periodValue,
+    mixed $yearValue,
+    mixed $monthValue,
+    string $reportName
+) use ($currentYear, $currentMonth): array {
+    $error = null;
+    $period = is_string($periodValue) && in_array($periodValue, ['monthly', 'yearly'], true)
+        ? $periodValue
+        : 'monthly';
+    if ($period !== $periodValue) {
+        $error = 'Choose a valid period for the ' . $reportName . '.';
+    }
+
+    if ($yearValue === null && is_string($monthValue)
+        && preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/D', $monthValue, $legacyMonth) === 1) {
+        $yearValue = $legacyMonth[1];
+        $monthValue = $legacyMonth[2];
+    }
+
+    try {
+        $yearRange = report_year_range($yearValue ?? $currentYear);
+        if ($yearRange === null) {
+            throw new InvalidArgumentException('Choose a valid year.');
+        }
+    } catch (InvalidArgumentException $exception) {
+        $yearRange = report_year_range($currentYear);
+        $error ??= 'Choose a valid year for the ' . $reportName . '.';
+    }
+    $year = $yearRange['year'];
+
+    $defaultMonth = $year === $currentYear ? $currentMonth : '01';
+    $month = $defaultMonth;
+    if ($monthValue !== null) {
+        if (is_scalar($monthValue) && preg_match('/^(0?[1-9]|1[0-2])$/D', (string) $monthValue) === 1) {
+            $month = str_pad((string) $monthValue, 2, '0', STR_PAD_LEFT);
+        } elseif ($period === 'monthly') {
+            $error ??= 'Choose a valid month for the ' . $reportName . '.';
+        }
+    }
+
+    $periodRange = $period === 'yearly'
+        ? $yearRange
+        : report_month_range($year . '-' . $month);
+    return [$period, $periodRange, $year, $month, $error];
+};
+
+if (isset($_GET['trend_data'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    $trendType = $_GET['trend_data'];
+    if (!is_string($trendType) || !in_array($trendType, ['sales', 'environment', 'sales-detail'], true)) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Choose a valid report trend.']);
+        exit;
+    }
+    $requestedPeriodValue = $_GET['period'] ?? null;
+    $requestedYearValue = $_GET['year'] ?? null;
+    $requestedMonthValue = $_GET['month'] ?? null;
+    if (!is_string($requestedPeriodValue) || !in_array($requestedPeriodValue, ['monthly', 'yearly'], true)
+        || $requestedYearValue === null
+        || $requestedPeriodValue === 'monthly' && $requestedMonthValue === null) {
+        http_response_code(422);
+        echo json_encode(['error' => 'Choose a valid report period, year, and month.']);
+        exit;
+    }
+    try {
+        [$requestedPeriod, $requestedRange, , , $periodError] = $resolveReportPeriod(
+            $requestedPeriodValue,
+            $requestedYearValue,
+            $requestedMonthValue,
+            'report'
+        );
+        if ($periodError !== null) {
+            throw new InvalidArgumentException($periodError);
+        }
+    } catch (InvalidArgumentException $exception) {
+        http_response_code(422);
+        echo json_encode(['error' => $exception->getMessage()]);
+        exit;
+    }
+    $trendData = $trendType === 'environment'
+        ? $loadEnvironmentPeriod($pdo, $requestedRange, $requestedPeriod)
+        : $loadSalesPeriod($pdo, $requestedRange, $requestedPeriod, $trendType === 'sales-detail');
+    echo json_encode($trendData, JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    exit;
+}
+
+$resolveReportFilter = static function (string $periodParam, string $yearParam, string $monthParam, string $reportName) use ($resolveReportPeriod): array {
+    return $resolveReportPeriod(
+        $_GET[$periodParam] ?? 'monthly',
+        $_GET[$yearParam] ?? null,
+        $_GET[$monthParam] ?? null,
+        $reportName
+    );
+};
+[$salesTrendPeriod, $salesTrendRange, $salesTrendYear, $salesTrendMonth, $salesTrendError] = $resolveReportFilter(
+    'sales_period',
+    'sales_year',
+    'sales_month',
+    'revenue trend'
+);
+[$environmentPeriod, $environmentRange, $environmentYear, $environmentMonth, $environmentError] = $resolveReportFilter(
+    'environment_period',
+    'environment_year',
+    'environment_month',
+    'barn environment trend'
+);
+[$salesDetailPeriod, $salesDetailRange, $salesDetailYear, $salesDetailMonth, $salesDetailError] = $resolveReportFilter(
+    'sales_detail_period',
+    'sales_detail_year',
+    'sales_detail_month',
+    'monthly sales detail'
+);
+$salesTrendData = $loadSalesPeriod($pdo, $salesTrendRange, $salesTrendPeriod);
+$environmentData = $loadEnvironmentPeriod($pdo, $environmentRange, $environmentPeriod);
+$salesDetailData = $loadSalesPeriod($pdo, $salesDetailRange, $salesDetailPeriod, true);
+
+$monthOptions = [];
+for ($monthIndex = 1; $monthIndex <= 12; $monthIndex++) {
+    $monthValue = str_pad((string) $monthIndex, 2, '0', STR_PAD_LEFT);
+    $monthOptions[$monthValue] = DateTimeImmutable::createFromFormat('!m', $monthValue)->format('M');
+}
+$salesYearOptions = [$currentYear => $currentYear];
+$environmentYearOptions = [$currentYear => $currentYear];
+$salesYears = $pdo->query('SELECT DISTINCT YEAR(sale_date) AS report_year FROM sales ORDER BY report_year DESC')->fetchAll(PDO::FETCH_COLUMN);
+$environmentYears = $pdo->query('SELECT DISTINCT YEAR(recorded_at) AS report_year FROM sensor_logs ORDER BY report_year DESC')->fetchAll(PDO::FETCH_COLUMN);
+foreach ($salesYears as $recordedYear) {
+    if (is_numeric($recordedYear) && (int) $recordedYear > 0) {
+        $yearValue = sprintf('%04d', (int) $recordedYear);
+        $salesYearOptions[$yearValue] = $yearValue;
+    }
+}
+foreach ($environmentYears as $recordedYear) {
+    if (is_numeric($recordedYear) && (int) $recordedYear > 0) {
+        $yearValue = sprintf('%04d', (int) $recordedYear);
+        $environmentYearOptions[$yearValue] = $yearValue;
+    }
+}
+$salesYearOptions[$salesTrendYear] = $salesTrendYear;
+$salesYearOptions[$salesDetailYear] = $salesDetailYear;
+$environmentYearOptions[$environmentYear] = $environmentYear;
+krsort($salesYearOptions);
+krsort($environmentYearOptions);
+
+$reportExportUrl = static function (string $type, ?array $periodRange = null): string {
+    $parameters = ['type' => $type];
+    if (in_array($type, ['sales', 'environment'], true) && $periodRange !== null) {
+        $parameters['from'] = $periodRange['from'];
+        $parameters['to'] = DateTimeImmutable::createFromFormat('!Y-m-d', $periodRange['to_exclusive'])
+            ->modify('-1 day')
+            ->format('Y-m-d');
+    }
+    return 'export.php?' . http_build_query($parameters);
+};
+$pageScript = 'reports.js';
 $activeHerd = $pdo->query("SELECT COUNT(*) FROM pigs WHERE status = 'active'")->fetchColumn();
 $totalHerd = (int) $pdo->query('SELECT COUNT(*) FROM pigs')->fetchColumn();
 $totalWeight = (float) $pdo->query("SELECT COALESCE(SUM(weight), 0) FROM pigs WHERE status = 'active'")->fetchColumn();
@@ -12,8 +301,6 @@ $deadHerd = (int) $pdo->query("SELECT COUNT(*) FROM pigs WHERE status = 'dead'")
 $sales30 = $pdo->query("SELECT COUNT(*), COALESCE(SUM(total_amount), 0) FROM sales WHERE sale_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)")->fetch(PDO::FETCH_NUM);
 $breeding = $pdo->query("SELECT status, COUNT(*) total, COALESCE(SUM(piglets_born), 0) piglets FROM sow_records GROUP BY status ORDER BY FIELD(status, 'pregnant', 'farrowed', 'failed')")->fetchAll();
 $population = $pdo->query("SELECT category, COUNT(*) total FROM pigs WHERE status = 'active' GROUP BY category ORDER BY FIELD(category, 'sow', 'fattener', 'boar', 'piglet')")->fetchAll();
-$monthly = $pdo->query("SELECT DATE_FORMAT(sale_date, '%Y-%m') month, COUNT(*) sales_count, COALESCE(SUM(total_amount), 0) revenue FROM sales GROUP BY month ORDER BY month DESC LIMIT 12")->fetchAll();
-$dailyEnvironment = $pdo->query("SELECT DATE(recorded_at) reading_date, ROUND(AVG(temperature), 1) temperature, ROUND(AVG(humidity), 1) humidity FROM sensor_logs WHERE recorded_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) GROUP BY reading_date ORDER BY reading_date ASC")->fetchAll();
 $dueSoon = (int) $pdo->query("SELECT COUNT(*) FROM sow_records WHERE status = 'pregnant' AND expected_farrowing_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY)")->fetchColumn();
 $piglets = (int) $pdo->query("SELECT COALESCE(SUM(piglets_born), 0) FROM sow_records WHERE status = 'farrowed'")->fetchColumn();
 $populationLabels = array_map(static fn (array $row): string => ucfirst($row['category']), $population);
@@ -24,16 +311,12 @@ $populationColors = array_map(static fn (array $row): string => match ($row['cat
     'boar' => '#b93030',
     'piglet' => '#5b8d72',
 }, $population);
-$monthlyLabels = array_reverse(array_map(static fn (array $row): string => $row['month'], $monthly));
-$monthlyValues = array_reverse(array_map(static fn (array $row): float => (float) $row['revenue'], $monthly));
-$environmentLabels = array_map(static fn (array $row): string => $row['reading_date'], $dailyEnvironment);
-$temperatureValues = array_map(static fn (array $row): float => (float) $row['temperature'], $dailyEnvironment);
-$humidityValues = array_map(static fn (array $row): float => (float) $row['humidity'], $dailyEnvironment);
+$maxPeriodRevenue = max(1, ...array_column($salesDetailData['buckets'], 'revenue'));
 require __DIR__ . '/../includes/header.php';
 ?>
 <div class="page-heading">
     <div><p class="eyebrow">Farm intelligence</p><h2>Reports & analytics</h2><p>Make decisions from herd, breeding, sales, and barn-environment trends.</p></div>
-    <a class="btn btn-danger primary-action" href="export.php?type=all"><i data-lucide="archive" aria-hidden="true"></i> Export all reports</a>
+    <a class="btn btn-danger primary-action" href="<?= e($reportExportUrl('all')) ?>"><i data-lucide="archive" aria-hidden="true"></i> Export all reports</a>
 </div>
 <div class="row g-3 mb-3">
     <?php foreach ([['Active herd', $activeHerd, 'piggy-bank', 'metric-brand'], ['Live herd weight', number_format($totalWeight, 1) . ' kg', 'scale', 'metric-success'], ['Sales, last 30 days', '₱' . number_format((float) $sales30[1], 2), 'wallet', 'metric-warning'], ['Due within 7 days', $dueSoon, 'calendar-clock', 'metric-danger']] as $metric): ?>
@@ -41,22 +324,153 @@ require __DIR__ . '/../includes/header.php';
     <?php endforeach; ?>
 </div>
 <div class="row g-3 mb-3">
-    <div class="col-xl-7"><div class="card report-chart-card"><div class="report-card-heading"><div><h3 class="section-title">Revenue trend</h3><div class="section-note">Monthly sales performance</div></div><a class="btn btn-outline-secondary report-icon-action" href="export.php?type=sales" aria-label="Download revenue report" title="Download revenue report"><i data-lucide="download" aria-hidden="true"></i></a></div><div class="report-chart-wrap"><canvas id="revenue-chart" aria-label="Monthly revenue chart"></canvas></div></div></div>
-    <div class="col-xl-5"><div class="card report-chart-card"><div class="report-card-heading"><div><h3 class="section-title">Active herd mix</h3><div class="section-note">Population by category</div></div><a class="btn btn-outline-secondary report-icon-action" href="export.php?type=herd" aria-label="Download herd report" title="Download herd report"><i data-lucide="download" aria-hidden="true"></i></a></div><div class="report-chart-wrap report-donut-wrap"><canvas id="population-chart" aria-label="Active herd category chart"></canvas></div></div></div>
+    <div class="col-xl-7">
+        <div class="card report-chart-card" id="report-sales-trend-results" aria-busy="false">
+            <div class="report-card-heading">
+                <div><h3 class="section-title">Revenue trend</h3><div class="section-note"><span id="report-sales-trend-interval"><?= e($salesTrendData['interval_label']) ?></span> for <span id="report-sales-trend-period"><?= e($salesTrendData['period_label']) ?></span></div></div>
+                <div class="report-heading-controls" role="region" aria-label="Revenue trend controls" tabindex="0">
+                    <search class="report-month-search">
+                        <form method="get" action="index.php" class="report-month-filter" id="report-sales-trend-form" data-report-period="<?= e($salesTrendPeriod) ?>" aria-label="Choose revenue trend period">
+                            <fieldset class="report-period-toggle">
+                                <legend>Show by</legend>
+                                <label><input type="radio" name="sales_period" value="monthly" <?= $salesTrendPeriod === 'monthly' ? 'checked' : '' ?>><span>Monthly</span></label>
+                                <label><input type="radio" name="sales_period" value="yearly" <?= $salesTrendPeriod === 'yearly' ? 'checked' : '' ?>><span>Yearly</span></label>
+                            </fieldset>
+                            <div class="report-filter-select report-month-control" data-report-month-control aria-hidden="<?= $salesTrendPeriod === 'yearly' ? 'true' : 'false' ?>">
+                                <label for="report-sales-trend-month">Month</label>
+                                <div class="monitoring-period-select"><select class="form-select" id="report-sales-trend-month" name="sales_month" <?= $salesTrendPeriod === 'yearly' ? 'disabled' : '' ?>><?php foreach ($monthOptions as $monthValue => $monthLabel): ?><option value="<?= e($monthValue) ?>" <?= $salesTrendMonth === $monthValue ? 'selected' : '' ?>><?= e($monthLabel) ?></option><?php endforeach; ?></select><i data-lucide="chevron-down" aria-hidden="true"></i></div>
+                            </div>
+                            <div class="report-filter-select">
+                                <label for="report-sales-trend-year">Year</label>
+                                <div class="monitoring-period-select"><select class="form-select" id="report-sales-trend-year" name="sales_year"><?php foreach ($salesYearOptions as $yearValue => $yearLabel): ?><option value="<?= e($yearValue) ?>" <?= $salesTrendYear === (string) $yearValue ? 'selected' : '' ?>><?= e($yearLabel) ?></option><?php endforeach; ?></select><i data-lucide="chevron-down" aria-hidden="true"></i></div>
+                            </div>
+                            <noscript><button class="btn btn-outline-secondary" type="submit">Apply filters</button></noscript>
+                        </form>
+                    </search>
+                    <a class="btn btn-outline-secondary report-icon-action" href="<?= e($reportExportUrl('sales', $salesTrendRange)) ?>" data-sales-trend-export aria-label="Download revenue report CSV" title="Download revenue report CSV"><i data-lucide="download" aria-hidden="true"></i></a>
+                </div>
+            </div>
+            <p class="report-filter-status" id="report-sales-trend-status" role="status" aria-live="polite"><?= $salesTrendError !== null ? e($salesTrendError) : 'Changing the period refreshes this chart.' ?></p>
+            <div class="report-chart-wrap"><canvas id="revenue-chart" aria-label="Revenue trend chart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-xl-5">
+        <div class="card report-chart-card">
+            <div class="report-card-heading"><div><h3 class="section-title">Active herd mix</h3><div class="section-note">Population by category</div></div><a class="btn btn-outline-secondary report-icon-action" href="<?= e($reportExportUrl('herd')) ?>" aria-label="Download herd report" title="Download herd report"><i data-lucide="download" aria-hidden="true"></i></a></div>
+            <div class="report-chart-wrap report-donut-wrap"><canvas id="population-chart" aria-label="Active herd category chart"></canvas></div>
+        </div>
+    </div>
 </div>
 <div class="row g-3 mb-3">
-    <div class="col-xl-7"><div class="card report-chart-card"><div class="report-card-heading"><div><h3 class="section-title">Barn environment trend</h3><div class="section-note">Daily averages for the last 30 days</div></div><a class="btn btn-outline-secondary report-icon-action" href="export.php?type=environment" aria-label="Download environment report" title="Download environment report"><i data-lucide="download" aria-hidden="true"></i></a></div><div class="report-chart-wrap"><canvas id="environment-chart" aria-label="Temperature and humidity trend chart"></canvas></div></div></div>
-    <div class="col-xl-5"><div class="card"><div class="report-card-heading"><div><h3 class="section-title">Breeding performance</h3><div class="section-note">Current sow-record outcomes</div></div><a class="btn btn-outline-secondary report-icon-action" href="export.php?type=breeding" aria-label="Download breeding report" title="Download breeding report"><i data-lucide="download" aria-hidden="true"></i></a></div><?php foreach ($breeding as $row): ?><div class="report-progress-row"><div><span><?= e(ucfirst($row['status'])) ?></span><strong><?= e($row['total']) ?></strong></div><div class="population-track"><span class="population-fill <?= $row['status'] === 'pregnant' ? 'sow' : ($row['status'] === 'farrowed' ? 'fattener' : 'boar') ?>" style="width: <?= $breeding ? ((int) $row['total'] / max(1, array_sum(array_column($breeding, 'total'))) * 100) : 0 ?>%"></span></div><?php if ($row['status'] === 'farrowed'): ?><small><?= e($row['piglets']) ?> piglets recorded</small><?php endif; ?></div><?php endforeach; ?><?php if (!$breeding): ?><p class="text-muted py-4 mb-0">No breeding records yet.</p><?php endif; ?><div class="report-mini-grid"><div><strong><?= $piglets ?></strong><span>Piglets born</span></div><div><strong><?= $deadHerd ?></strong><span>Dead records</span></div></div></div></div>
+    <div class="col-xl-7">
+        <div class="card report-chart-card h-100" id="report-environment-results" aria-busy="false">
+            <div class="report-card-heading">
+                <div><h3 class="section-title">Barn environment trend</h3><div class="section-note"><span id="report-environment-interval"><?= e($environmentData['interval_label']) ?></span> for <span id="report-environment-period"><?= e($environmentData['period_label']) ?></span></div></div>
+                <div class="report-heading-controls" role="region" aria-label="Barn environment controls" tabindex="0">
+                    <search class="report-month-search">
+                        <form method="get" action="index.php" class="report-month-filter" id="report-environment-form" data-report-period="<?= e($environmentPeriod) ?>" aria-label="Choose environment trend period">
+                            <fieldset class="report-period-toggle">
+                                <legend>Show by</legend>
+                                <label><input type="radio" name="environment_period" value="monthly" <?= $environmentPeriod === 'monthly' ? 'checked' : '' ?>><span>Monthly</span></label>
+                                <label><input type="radio" name="environment_period" value="yearly" <?= $environmentPeriod === 'yearly' ? 'checked' : '' ?>><span>Yearly</span></label>
+                            </fieldset>
+                            <div class="report-filter-select report-month-control" data-report-month-control aria-hidden="<?= $environmentPeriod === 'yearly' ? 'true' : 'false' ?>">
+                                <label for="report-environment-month">Month</label>
+                                <div class="monitoring-period-select"><select class="form-select" id="report-environment-month" name="environment_month" <?= $environmentPeriod === 'yearly' ? 'disabled' : '' ?>><?php foreach ($monthOptions as $monthValue => $monthLabel): ?><option value="<?= e($monthValue) ?>" <?= $environmentMonth === $monthValue ? 'selected' : '' ?>><?= e($monthLabel) ?></option><?php endforeach; ?></select><i data-lucide="chevron-down" aria-hidden="true"></i></div>
+                            </div>
+                            <div class="report-filter-select">
+                                <label for="report-environment-year">Year</label>
+                                <div class="monitoring-period-select"><select class="form-select" id="report-environment-year" name="environment_year"><?php foreach ($environmentYearOptions as $yearValue => $yearLabel): ?><option value="<?= e($yearValue) ?>" <?= $environmentYear === (string) $yearValue ? 'selected' : '' ?>><?= e($yearLabel) ?></option><?php endforeach; ?></select><i data-lucide="chevron-down" aria-hidden="true"></i></div>
+                            </div>
+                            <noscript><button class="btn btn-outline-secondary" type="submit">Apply filters</button></noscript>
+                        </form>
+                    </search>
+                    <a class="btn btn-outline-secondary report-icon-action" href="<?= e($reportExportUrl('environment', $environmentRange)) ?>" data-environment-export aria-label="Download environment report CSV" title="Download environment report CSV"><i data-lucide="download" aria-hidden="true"></i></a>
+                </div>
+            </div>
+            <p class="report-filter-status" id="report-environment-status" role="status" aria-live="polite"><?= $environmentError !== null ? e($environmentError) : 'Changing the period refreshes this chart.' ?></p>
+            <p class="text-muted py-3 mb-0" id="report-environment-empty" <?= $environmentData['reading_count'] > 0 ? 'hidden' : '' ?>>No environment readings for this period.</p>
+            <div class="report-chart-wrap"><canvas id="environment-chart" aria-label="Temperature and humidity trend chart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-xl-5">
+        <div class="card h-100">
+            <div class="report-card-heading"><div><h3 class="section-title">Breeding performance</h3><div class="section-note">Current sow-record outcomes</div></div><a class="btn btn-outline-secondary report-icon-action" href="<?= e($reportExportUrl('breeding')) ?>" aria-label="Download breeding report" title="Download breeding report"><i data-lucide="download" aria-hidden="true"></i></a></div>
+            <?php foreach ($breeding as $row): ?>
+                <div class="report-progress-row">
+                    <div><span><?= e(ucfirst($row['status'])) ?></span><strong><?= e($row['total']) ?></strong></div>
+                    <div class="population-track"><span class="population-fill <?= $row['status'] === 'pregnant' ? 'sow' : ($row['status'] === 'farrowed' ? 'fattener' : 'boar') ?>" style="width: <?= $breeding ? ((int) $row['total'] / max(1, array_sum(array_column($breeding, 'total'))) * 100) : 0 ?>%"></span></div>
+                    <?php if ($row['status'] === 'farrowed'): ?><small><?= e($row['piglets']) ?> piglets recorded</small><?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+            <?php if (!$breeding): ?><p class="text-muted py-4 mb-0">No breeding records yet.</p><?php endif; ?>
+            <div class="report-mini-grid"><div><strong><?= $piglets ?></strong><span>Piglets born</span></div><div><strong><?= $deadHerd ?></strong><span>Dead records</span></div></div>
+        </div>
+    </div>
 </div>
-<div class="card"><div class="report-card-heading"><div><h3 class="section-title">Monthly sales detail</h3><div class="section-note">Revenue and transaction counts</div></div><a class="btn btn-outline-secondary report-icon-action" href="export.php?type=sales" aria-label="Download sales report" title="Download sales report"><i data-lucide="download" aria-hidden="true"></i></a></div><div class="table-responsive"><table class="table"><thead><tr><th>Month</th><th>Transactions</th><th class="text-end">Revenue</th></tr></thead><tbody><?php foreach ($monthly as $row): ?><tr><td><?= e($row['month']) ?></td><td><?= e($row['sales_count']) ?></td><td class="text-end">₱<?= number_format((float) $row['revenue'], 2) ?></td></tr><?php endforeach; ?><?php if (!$monthly): ?><tr><td colspan="3" class="text-center text-muted py-4">No sales recorded.</td></tr><?php endif; ?></tbody></table></div></div>
+<section class="card report-sales-detail" id="report-sales-detail-results" aria-busy="false" aria-labelledby="report-sales-detail-title">
+    <div class="report-card-heading">
+        <div><h3 class="section-title" id="report-sales-detail-title">Sales detail</h3><div class="section-note"><span id="report-sales-detail-interval"><?= e($salesDetailData['interval_label']) ?></span> for <span id="report-sales-detail-period"><?= e($salesDetailData['period_label']) ?></span></div></div>
+        <div class="report-heading-controls" role="region" aria-label="Sales detail controls" tabindex="0">
+            <search class="report-month-search">
+                <form method="get" action="index.php" class="report-month-filter" id="report-sales-detail-form" data-report-period="<?= e($salesDetailPeriod) ?>" aria-label="Choose sales detail period">
+                    <fieldset class="report-period-toggle">
+                        <legend>Show by</legend>
+                        <label><input type="radio" name="sales_detail_period" value="monthly" <?= $salesDetailPeriod === 'monthly' ? 'checked' : '' ?>><span>Monthly</span></label>
+                        <label><input type="radio" name="sales_detail_period" value="yearly" <?= $salesDetailPeriod === 'yearly' ? 'checked' : '' ?>><span>Yearly</span></label>
+                    </fieldset>
+                    <div class="report-filter-select report-month-control" data-report-month-control aria-hidden="<?= $salesDetailPeriod === 'yearly' ? 'true' : 'false' ?>">
+                        <label for="report-sales-detail-month">Month</label>
+                        <div class="monitoring-period-select"><select class="form-select" id="report-sales-detail-month" name="sales_detail_month" <?= $salesDetailPeriod === 'yearly' ? 'disabled' : '' ?>><?php foreach ($monthOptions as $monthValue => $monthLabel): ?><option value="<?= e($monthValue) ?>" <?= $salesDetailMonth === $monthValue ? 'selected' : '' ?>><?= e($monthLabel) ?></option><?php endforeach; ?></select><i data-lucide="chevron-down" aria-hidden="true"></i></div>
+                    </div>
+                    <div class="report-filter-select">
+                        <label for="report-sales-detail-year">Year</label>
+                        <div class="monitoring-period-select"><select class="form-select" id="report-sales-detail-year" name="sales_detail_year"><?php foreach ($salesYearOptions as $yearValue => $yearLabel): ?><option value="<?= e($yearValue) ?>" <?= $salesDetailYear === (string) $yearValue ? 'selected' : '' ?>><?= e($yearLabel) ?></option><?php endforeach; ?></select><i data-lucide="chevron-down" aria-hidden="true"></i></div>
+                    </div>
+                    <noscript><button class="btn btn-outline-secondary" type="submit">Apply filters</button></noscript>
+                </form>
+            </search>
+            <a class="btn btn-outline-secondary report-icon-action" href="<?= e($reportExportUrl('sales', $salesDetailRange)) ?>" data-sales-detail-export aria-label="Download sales report CSV" title="Download sales report CSV"><i data-lucide="download" aria-hidden="true"></i></a>
+        </div>
+    </div>
+    <p class="report-filter-status" id="report-sales-detail-status" role="status" aria-live="polite"><?= $salesDetailError !== null ? e($salesDetailError) : 'Changing the period refreshes these sales details.' ?></p>
+    <div class="report-sales-summary" id="report-sales-summary">
+        <div><span>Total revenue</span><strong id="report-sales-total">₱<?= number_format($salesDetailData['total_revenue'], 2) ?></strong></div>
+        <div><span>Transactions</span><strong id="report-sales-transactions"><?= number_format($salesDetailData['transactions']) ?></strong></div>
+        <div><span>Average sale</span><strong id="report-sales-average">₱<?= number_format($salesDetailData['average_sale'], 2) ?></strong></div>
+    </div>
+    <div class="report-sales-day-list" id="report-sales-day-list" role="list">
+        <?php foreach ($salesDetailData['buckets'] as $day): ?>
+            <?php if ($day['sales_count'] > 0): ?>
+                <?php if (count($day['receipts']) === 1): ?>
+                    <?php $receipt = $day['receipts'][0]; ?>
+                    <a class="report-sales-day" role="listitem" href="<?= e(BASE_URL . '/sales/view.php?id=' . $receipt['sale_id']) ?>" aria-label="View receipt #<?= e($receipt['reference']) ?> for <?= e($day['label']) ?>">
+                        <div class="report-sales-day-heading"><strong><?= e($day['label']) ?></strong><span>1 sale</span><strong>₱<?= number_format($day['revenue'], 2) ?></strong></div>
+                        <div class="report-sales-day-track" aria-hidden="true"><span style="width: <?= $day['revenue'] / $maxPeriodRevenue * 100 ?>%"></span></div>
+                    </a>
+                <?php else: ?>
+                    <details class="report-sales-day" role="listitem">
+                        <summary class="report-sales-day-summary">
+                            <div class="report-sales-day-heading"><strong><?= e($day['label']) ?></strong><span><?= e($day['sales_count']) ?> sales · View receipts</span><strong>₱<?= number_format($day['revenue'], 2) ?></strong></div>
+                            <div class="report-sales-day-track" aria-hidden="true"><span style="width: <?= $day['revenue'] / $maxPeriodRevenue * 100 ?>%"></span></div>
+                        </summary>
+                        <div class="report-sales-receipts"><?php foreach ($day['receipts'] as $receipt): ?><a href="<?= e(BASE_URL . '/sales/view.php?id=' . $receipt['sale_id']) ?>">Receipt #<?= e($receipt['reference']) ?> · <?= e($receipt['buyer_name']) ?></a><?php endforeach; ?></div>
+                    </details>
+                <?php endif; ?>
+            <?php endif; ?>
+        <?php endforeach; ?>
+    </div>
+    <p class="text-muted py-4 mb-0" id="report-sales-detail-empty" <?= $salesDetailData['transactions'] > 0 ? 'hidden' : '' ?>>No sales recorded for this period.</p>
+</section>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
 const reportTheme = { grid: getComputedStyle(document.documentElement).getPropertyValue('--chart-grid').trim() || '#e9ebef', muted: getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#737982' };
-const labels = <?= json_encode(['population' => $populationLabels, 'months' => $monthlyLabels, 'environment' => $environmentLabels], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-const values = <?= json_encode(['population' => $populationValues, 'populationColors' => $populationColors, 'revenue' => $monthlyValues, 'temperature' => $temperatureValues, 'humidity' => $humidityValues]) ?>;
+const labels = <?= json_encode(['population' => $populationLabels, 'sales' => $salesTrendData['labels'], 'environment' => $environmentData['labels']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+const values = <?= json_encode(['population' => $populationValues, 'populationColors' => $populationColors, 'revenue' => $salesTrendData['revenues'], 'temperature' => $environmentData['temperatures'], 'humidity' => $environmentData['humidities']]) ?>;
 const axis = { ticks: { color: reportTheme.muted }, grid: { color: reportTheme.grid } };
-new Chart(document.getElementById('revenue-chart'), { type: 'bar', data: { labels: labels.months, datasets: [{ data: values.revenue, backgroundColor: '#b93030cc', borderRadius: 7 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `₱${Number(c.parsed.y).toLocaleString()}` } } }, scales: { x: { ...axis, grid: { display: false } }, y: axis } } });
+window.reportCharts = {};
+window.reportCharts.revenue = new Chart(document.getElementById('revenue-chart'), { type: 'bar', data: { labels: labels.sales, datasets: [{ data: values.revenue, backgroundColor: '#b93030cc', borderRadius: 7 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `₱${Number(c.parsed.y).toLocaleString()}` } } }, scales: { x: { ...axis, grid: { display: false }, ticks: { color: reportTheme.muted, maxTicksLimit: <?= $salesTrendPeriod === 'yearly' ? 12 : 8 ?>, maxRotation: 0 } }, y: axis } } });
 new Chart(document.getElementById('population-chart'), { type: 'doughnut', data: { labels: labels.population, datasets: [{ data: values.population, backgroundColor: values.populationColors, borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '66%', plugins: { legend: { position: 'bottom', labels: { color: reportTheme.muted, usePointStyle: true, padding: 16 } } } } });
-new Chart(document.getElementById('environment-chart'), { type: 'line', data: { labels: labels.environment, datasets: [{ label: 'Temperature °C', data: values.temperature, borderColor: '#c63a48', backgroundColor: '#c63a4826', fill: true, tension: .35, yAxisID: 'temperature' }, { label: 'Humidity %', data: values.humidity, borderColor: '#3276c4', backgroundColor: '#3276c426', fill: true, tension: .35, yAxisID: 'humidity' }] }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, scales: { x: { ...axis, grid: { display: false } }, temperature: { ...axis, position: 'left', suggestedMin: 0, suggestedMax: 60 }, humidity: { ...axis, position: 'right', suggestedMin: 0, suggestedMax: 100, grid: { drawOnChartArea: false } } } } });
+window.reportCharts.environment = new Chart(document.getElementById('environment-chart'), { type: 'line', data: { labels: labels.environment, datasets: [{ label: 'Temperature °C', data: values.temperature, borderColor: '#c63a48', backgroundColor: '#c63a4826', fill: true, tension: .35, spanGaps: false, yAxisID: 'temperature' }, { label: 'Humidity %', data: values.humidity, borderColor: '#3276c4', backgroundColor: '#3276c426', fill: true, tension: .35, spanGaps: false, yAxisID: 'humidity' }] }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, scales: { x: { ...axis, grid: { display: false }, ticks: { color: reportTheme.muted, maxTicksLimit: <?= $environmentPeriod === 'yearly' ? 12 : 8 ?>, maxRotation: 0 } }, temperature: { ...axis, position: 'left', suggestedMin: 0, suggestedMax: 60 }, humidity: { ...axis, position: 'right', suggestedMin: 0, suggestedMax: 100, grid: { drawOnChartArea: false } } } } });
 </script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

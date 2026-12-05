@@ -57,6 +57,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS device_settings (
 $device = $pdo->query('SELECT device_name, device_token FROM device_settings WHERE setting_id = 1')->fetch() ?: ['device_name' => '', 'device_token' => ''];
 $pairedDeviceName = trim((string) $device['device_token']) !== '' ? (string) $device['device_name'] : null;
 $readings = $pdo->query('SELECT * FROM sensor_logs ORDER BY recorded_at DESC, log_id DESC LIMIT 50')->fetchAll();
+$recentReadings = array_slice($readings, 0, 30);
 $presenceReading = null;
 if ($pairedDeviceName !== null) {
     $presenceStatement = $pdo->prepare(
@@ -74,12 +75,13 @@ $highReadingsStatement = $pdo->prepare(
     'SELECT * FROM sensor_logs
      WHERE temperature > :heat_threshold OR humidity > 80
      ORDER BY recorded_at DESC, log_id DESC
-     LIMIT 50'
+     LIMIT 30'
 );
 $highReadingsStatement->execute(['heat_threshold' => (float) $profile['heat_threshold']]);
 $highReadings = $highReadingsStatement->fetchAll();
 $isAdmin = ($_SESSION['role'] ?? '') === 'admin';
 $trendDataRequest = isset($_GET['trend_data']);
+$monitoringDataRequest = isset($_GET['monitoring_data']) && $_GET['monitoring_data'] === '1';
 $periodType = $_GET['period'] ?? 'week';
 $periodError = null;
 if (!is_string($periodType) || !in_array($periodType, ['week', 'month'], true)) {
@@ -190,6 +192,40 @@ if ($trendDataRequest) {
     echo json_encode($periodPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     exit;
 }
+if ($monitoringDataRequest) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    $serializeReading = static fn (array $reading): array => [
+        'recorded_at' => (string) $reading['recorded_at'],
+        'device_id' => (string) $reading['device_id'],
+        'temperature' => (float) $reading['temperature'],
+        'humidity' => (float) $reading['humidity'],
+    ];
+    $latestReading = $readings[0] ?? null;
+    echo json_encode([
+        'heat_threshold' => (float) $profile['heat_threshold'],
+        'latest' => $latestReading ? $serializeReading($latestReading) : null,
+        'latest_reading_label' => $latestReading
+            ? date('M j, Y g:i a', strtotime((string) $latestReading['recorded_at']))
+            : null,
+        'paired_device_name' => $pairedDeviceName,
+        'device' => [
+            'paired' => $devicePresence['paired'],
+            'online' => $devicePresence['online'],
+            'reading_matches_device' => $devicePresence['reading_matches_device'],
+            'age_seconds' => $devicePresence['age_seconds'],
+            'last_seen' => $devicePresence['last_seen'],
+        ],
+        'readings' => array_map($serializeReading, $readings),
+        'recent_readings' => array_map($serializeReading, $recentReadings),
+        'high_readings' => array_map($serializeReading, $highReadings),
+        'trend' => $isAdmin ? $periodPayload : null,
+        'trend_selection' => $isAdmin
+            ? ['period' => $periodType, 'month' => $periodMonth, 'week' => (string) $periodWeek]
+            : null,
+    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    exit;
+}
 $periodMonthOptions = [];
 if ($isAdmin) {
     $recentMonth = $today->modify('first day of this month')->setTime(0, 0);
@@ -244,7 +280,7 @@ require __DIR__ . '/../includes/header.php';
                         <option value="seconds" <?= $readingIntervalUnit === 'seconds' ? 'selected' : '' ?>>Seconds</option>
                         <option value="minutes" <?= $readingIntervalUnit === 'minutes' ? 'selected' : '' ?>>Minutes</option>
                     </select>
-                    <button class="btn btn-outline-secondary" type="submit">Save interval</button>
+                    <button class="btn btn-danger monitoring-save-interval" type="submit">Save interval</button>
                 </div>
                 <span class="visually-hidden" id="reading-interval-help">Choose 5 to 3,600 seconds or 1 to 60 minutes. This controls ESP32 reading reports, not page refresh. The device checks for changes every 15 seconds.</span>
             </form>
@@ -253,19 +289,20 @@ require __DIR__ . '/../includes/header.php';
             <span class="section-note">ESP32 reporting interval: every <?= e($readingIntervalValue) ?> <?= e($readingIntervalUnit) ?></span>
         <?php endif; ?>
         <div class="monitoring-page-buttons">
-            <a class="btn btn-outline-secondary" href="export.php"><i data-lucide="download" aria-hidden="true"></i> Export CSV</a>
-            <button class="btn btn-outline-secondary" type="button" onclick="location.reload()">↻ Refresh</button>
+            <button class="btn btn-outline-secondary" type="button" data-monitoring-refresh aria-describedby="monitoring-refresh-meta"><i data-lucide="refresh-cw" aria-hidden="true"></i> Refresh readings</button>
         </div>
+        <span class="monitoring-refresh-meta" id="monitoring-refresh-meta">Auto-refreshes every 30 seconds · Last updated just now</span>
+        <span class="visually-hidden" id="monitoring-refresh-status" role="status" aria-live="polite"></span>
     </div>
 </div>
 <div class="row g-3 mb-3 monitoring-summary">
-    <div class="col-md-4"><div class="card stat-card dashboard-stat"><div class="stat-top"><span class="metric-icon metric-warning"><i data-lucide="thermometer" aria-hidden="true"></i></span><span class="stat-label">Temperature</span></div><div class="stat-value" id="monitor-temp"><?= e($latest['temperature'] ?? '—') ?><?= $latest ? ' °C' : '' ?></div><div class="environment-track mt-3"><span class="environment-fill temperature" id="monitor-temp-bar" style="width: <?= $latest ? min(100, max(0, ((float) $latest['temperature'] / 60) * 100)) : 0 ?>%"></span></div><div class="stat-note">Heat-stress threshold: above <?= e($profile['heat_threshold']) ?>°C</div></div></div>
+    <div class="col-md-4"><div class="card stat-card dashboard-stat"><div class="stat-top"><span class="metric-icon metric-warning"><i data-lucide="thermometer" aria-hidden="true"></i></span><span class="stat-label">Temperature</span></div><div class="stat-value" id="monitor-temp"><?= e($latest['temperature'] ?? '—') ?><?= $latest ? ' °C' : '' ?></div><div class="environment-track mt-3"><span class="environment-fill temperature" id="monitor-temp-bar" style="width: <?= $latest ? min(100, max(0, ((float) $latest['temperature'] / 60) * 100)) : 0 ?>%"></span></div><div class="stat-note">Heat-stress threshold: above <span id="monitor-heat-threshold"><?= e($profile['heat_threshold']) ?></span>°C</div></div></div>
     <div class="col-md-4"><div class="card stat-card dashboard-stat"><div class="stat-top"><span class="metric-icon metric-brand"><i data-lucide="droplets" aria-hidden="true"></i></span><span class="stat-label">Air humidity</span></div><div class="stat-value" id="monitor-humidity"><?= e($latest['humidity'] ?? '—') ?><?= $latest ? ' %' : '' ?></div><div class="environment-track mt-3"><span class="environment-fill humidity" id="monitor-humid-bar" style="width: <?= $latest ? min(100, max(0, (float) $latest['humidity'])) : 0 ?>%"></span></div><div class="stat-note">Comfortable range 60–80%</div></div></div>
-    <div class="col-md-4"><div class="card stat-card dashboard-stat"><div class="stat-top"><span class="metric-icon metric-success"><i data-lucide="server" aria-hidden="true"></i></span><span class="stat-label">Device</span></div><div class="stat-value fs-3"><?= e($pairedDeviceName ?? ($latest['device_id'] ?? 'No paired device')) ?></div><div class="d-flex align-items-center gap-2 mt-2"><span class="chip <?= $devicePresence['online'] ? 'chip-success' : 'chip-danger' ?>" id="monitor-device-status"><?= $devicePresence['online'] ? 'Online' : 'Offline' ?></span><span class="chip <?= $latestAlert === 'Safe' ? 'chip-success' : ($latestAlert === 'No readings' ? 'chip-neutral' : 'chip-warning') ?>" id="monitor-alert-status"><?= e($latestAlert) ?></span></div><div class="stat-note" id="monitor-last-seen"><?= $devicePresence['last_seen'] ? 'Last paired-device report: ' . e($devicePresence['last_seen']) : 'No report received from the paired device.' ?></div></div></div>
+    <div class="col-md-4"><div class="card stat-card dashboard-stat"><div class="stat-top"><span class="metric-icon metric-success"><i data-lucide="server" aria-hidden="true"></i></span><span class="stat-label">Device</span></div><div class="stat-value fs-3" id="monitor-device-name"><?= e($pairedDeviceName ?? ($latest['device_id'] ?? 'No paired device')) ?></div><div class="d-flex align-items-center gap-2 mt-2"><span class="chip <?= $devicePresence['online'] ? 'chip-success' : 'chip-danger' ?>" id="monitor-device-status"><?= $devicePresence['online'] ? 'Online' : 'Offline' ?></span><span class="chip <?= $latestAlert === 'Safe' ? 'chip-success' : ($latestAlert === 'No readings' ? 'chip-neutral' : 'chip-warning') ?>" id="monitor-alert-status"><?= e($latestAlert) ?></span></div><div class="stat-note" id="monitor-last-seen"><?= $devicePresence['last_seen'] ? 'Last paired-device report: ' . e($devicePresence['last_seen']) : 'No report received from the paired device.' ?></div></div></div>
 </div>
 <div class="row g-3 mb-3">
-    <div class="col-xl-6"><div class="card monitoring-chart-card"><div class="d-flex justify-content-between align-items-start"><div><h3 class="section-title">Temperature history</h3><div class="section-note">Last <?= count($chartReadings) ?> readings · newest saved: <?= e($latestReadingLabel ?? 'none') ?></div></div><span class="chip chip-warning">°C</span></div><div class="monitoring-chart-wrap"><canvas id="temperature-history" aria-label="Temperature history chart"></canvas></div></div></div>
-    <div class="col-xl-6"><div class="card monitoring-chart-card"><div class="d-flex justify-content-between align-items-start"><div><h3 class="section-title">Humidity history</h3><div class="section-note">Last <?= count($chartReadings) ?> readings · newest saved: <?= e($latestReadingLabel ?? 'none') ?></div></div><span class="chip chip-brand">%</span></div><div class="monitoring-chart-wrap"><canvas id="humidity-history" aria-label="Humidity history chart"></canvas></div></div></div>
+    <div class="col-xl-6"><div class="card monitoring-chart-card"><div class="d-flex justify-content-between align-items-start"><div><h3 class="section-title">Temperature history</h3><div class="section-note" id="temperature-history-summary">Last <?= count($chartReadings) ?> readings · newest saved: <?= e($latestReadingLabel ?? 'none') ?></div></div><span class="chip chip-warning">°C</span></div><div class="monitoring-chart-wrap"><canvas id="temperature-history" aria-label="Temperature history chart"></canvas></div></div></div>
+    <div class="col-xl-6"><div class="card monitoring-chart-card"><div class="d-flex justify-content-between align-items-start"><div><h3 class="section-title">Humidity history</h3><div class="section-note" id="humidity-history-summary">Last <?= count($chartReadings) ?> readings · newest saved: <?= e($latestReadingLabel ?? 'none') ?></div></div><span class="chip chip-brand">%</span></div><div class="monitoring-chart-wrap"><canvas id="humidity-history" aria-label="Humidity history chart"></canvas></div></div></div>
 </div>
 <?php if ($isAdmin): ?>
     <section class="card monitoring-period-toolbar mb-3" aria-labelledby="monitoring-trend-heading">
@@ -336,10 +373,10 @@ require __DIR__ . '/../includes/header.php';
     <div class="col-xl-8">
         <div class="card mb-3">
             <h3 class="section-title" id="recent-readings-title">Recent sensor readings</h3>
-            <div class="section-note mb-3">Latest <?= count($readings) ?> of 50 entries from sensor_logs</div>
+            <div class="section-note mb-3" id="recent-readings-note">Latest <?= count($recentReadings) ?> of 30 entries from sensor_logs</div>
             <div class="table-responsive monitoring-table-scroll" tabindex="0" role="region" aria-labelledby="recent-readings-title">
-                <table class="table"><thead><tr><th scope="col">Recorded at</th><th scope="col">Device</th><th scope="col">Temperature</th><th scope="col">Humidity</th><th scope="col">Status</th></tr></thead><tbody>
-                    <?php foreach ($readings as $reading): $temperatureHigh = (float) $reading['temperature'] > (float) $profile['heat_threshold']; $humidityHigh = (float) $reading['humidity'] > 80; ?>
+                <table class="table"><thead><tr><th scope="col">Recorded at</th><th scope="col">Device</th><th scope="col">Temperature</th><th scope="col">Humidity</th><th scope="col">Status</th></tr></thead><tbody id="monitoring-readings-body">
+                    <?php foreach ($recentReadings as $reading): $temperatureHigh = (float) $reading['temperature'] > (float) $profile['heat_threshold']; $humidityHigh = (float) $reading['humidity'] > 80; ?>
                         <tr><td><?= e($reading['recorded_at']) ?></td><td><?= e($reading['device_id']) ?></td><td><?= e($reading['temperature']) ?>°C</td><td><?= e($reading['humidity']) ?>%</td><td><span class="chip <?= $temperatureHigh || $humidityHigh ? 'chip-danger' : 'chip-success' ?>"><?= $temperatureHigh && $humidityHigh ? 'High temperature + humidity' : ($temperatureHigh ? 'High temperature' : ($humidityHigh ? 'High humidity' : 'Safe')) ?></span></td></tr>
                     <?php endforeach; ?>
                     <?php if (!$readings): ?><tr><td colspan="5" class="text-center text-muted py-5">No sensor readings yet.</td></tr><?php endif; ?>
@@ -348,9 +385,9 @@ require __DIR__ . '/../includes/header.php';
         </div>
         <div class="card">
             <h3 class="section-title" id="high-readings-title">High sensor readings</h3>
-            <div class="section-note mb-3">Latest <?= count($highReadings) ?> of 50 readings exceeding the <?= e($profile['heat_threshold']) ?>°C temperature threshold or 80% humidity threshold.</div>
+            <div class="section-note mb-3" id="high-readings-note"><span id="high-readings-count">Latest <?= count($highReadings) ?> of 30 readings exceeding the </span><span id="high-readings-threshold"><?= e($profile['heat_threshold']) ?></span>°C temperature threshold or 80% humidity threshold.</div>
             <div class="table-responsive monitoring-table-scroll" tabindex="0" role="region" aria-labelledby="high-readings-title">
-                <table class="table"><thead><tr><th scope="col">Recorded at</th><th scope="col">Device</th><th scope="col">Temperature</th><th scope="col">Humidity</th><th scope="col">High reading</th></tr></thead><tbody>
+                <table class="table"><thead><tr><th scope="col">Recorded at</th><th scope="col">Device</th><th scope="col">Temperature</th><th scope="col">Humidity</th><th scope="col">High reading</th></tr></thead><tbody id="monitoring-high-readings-body">
                     <?php foreach ($highReadings as $reading): $temperatureHigh = (float) $reading['temperature'] > (float) $profile['heat_threshold']; $humidityHigh = (float) $reading['humidity'] > 80; ?>
                         <tr><td><?= e($reading['recorded_at']) ?></td><td><?= e($reading['device_id']) ?></td><td><?= e($reading['temperature']) ?>°C</td><td><?= e($reading['humidity']) ?>%</td><td><span class="chip chip-danger"><?= $temperatureHigh && $humidityHigh ? 'Temperature + humidity' : ($temperatureHigh ? 'Temperature' : 'Humidity') ?></span></td></tr>
                     <?php endforeach; ?>
@@ -363,13 +400,14 @@ require __DIR__ . '/../includes/header.php';
 </div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
-const chartLabels = <?= json_encode($chartLabels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+let chartLabels = <?= json_encode($chartLabels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 const temperatureData = <?= json_encode($temperatures) ?>;
 const humidityData = <?= json_encode($humidities) ?>;
 const chartColors = { grid: getComputedStyle(document.documentElement).getPropertyValue('--chart-grid').trim() || '#e9ebef', ink: getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#737982' };
 const chartOptions = (label, min, max) => ({ responsive: true, maintainAspectRatio: false, interaction: { intersect: false, mode: 'index' }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: (items) => chartLabels[items[0].dataIndex] || '', label: (context) => `${label}: ${context.parsed.y}` } } }, scales: { x: { grid: { display: false }, ticks: { color: chartColors.ink, maxTicksLimit: 6, callback: (value) => (chartLabels[value] || '').slice(5, 16) } }, y: { min, max, grid: { color: chartColors.grid }, ticks: { color: chartColors.ink } } } });
-new Chart(document.getElementById('temperature-history'), { type: 'line', data: { labels: chartLabels, datasets: [{ data: temperatureData, borderColor: '#c63a48', backgroundColor: '#c63a4826', fill: true, tension: .35, pointRadius: 2, pointHoverRadius: 4 }] }, options: chartOptions('Temperature', 0, 60) });
-new Chart(document.getElementById('humidity-history'), { type: 'line', data: { labels: chartLabels, datasets: [{ data: humidityData, borderColor: '#3276c4', backgroundColor: '#3276c426', fill: true, tension: .35, pointRadius: 2, pointHoverRadius: 4 }] }, options: chartOptions('Humidity', 0, 100) });
+const temperatureHistoryChart = new Chart(document.getElementById('temperature-history'), { type: 'line', data: { labels: chartLabels, datasets: [{ data: temperatureData, borderColor: '#c63a48', backgroundColor: '#c63a4826', fill: true, tension: .35, pointRadius: 2, pointHoverRadius: 4 }] }, options: chartOptions('Temperature', 0, 60) });
+const humidityHistoryChart = new Chart(document.getElementById('humidity-history'), { type: 'line', data: { labels: chartLabels, datasets: [{ data: humidityData, borderColor: '#3276c4', backgroundColor: '#3276c426', fill: true, tension: .35, pointRadius: 2, pointHoverRadius: 4 }] }, options: chartOptions('Humidity', 0, 100) });
+let refreshTrendCharts = null;
 <?php if ($isAdmin): ?>
 let periodChartLabels = <?= json_encode($periodTemperatureLabels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 let periodReadingCounts = <?= json_encode($periodReadingCounts) ?>;
@@ -428,6 +466,30 @@ if (trendForm) {
         trendWeekField.hidden = isMonthly;
         trendWeek.disabled = isMonthly;
     };
+    const renderTrendData = (data, announceStatus = false) => {
+        if (!Array.isArray(data.labels) || !Array.isArray(data.temperatures) || !Array.isArray(data.humidities) || !Array.isArray(data.reading_counts)) {
+            throw new Error('Trend response did not contain valid chart data.');
+        }
+
+        periodChartLabels = data.labels;
+        periodReadingCounts = data.reading_counts;
+        temperaturePeriodChart.data.labels = data.labels;
+        temperaturePeriodChart.data.datasets[0].data = data.temperatures;
+        humidityPeriodChart.data.labels = data.labels;
+        humidityPeriodChart.data.datasets[0].data = data.humidities;
+        temperaturePeriodChart.update('none');
+        humidityPeriodChart.update('none');
+        trendSummary.textContent = data.summary;
+        document.getElementById('temperature-period-label').textContent = data.period_label;
+        document.getElementById('humidity-period-label').textContent = data.period_label;
+        document.getElementById('temperature-period').setAttribute('aria-label', `Daily average temperature for ${data.period_label}`);
+        document.getElementById('humidity-period').setAttribute('aria-label', `Daily average humidity for ${data.period_label}`);
+        trendEmpty.hidden = Number(data.reading_count) > 0;
+        trendEmpty.textContent = `No sensor readings were recorded for ${data.period_label}. Missing days stay blank; no readings are generated.`;
+        trendError.hidden = true;
+        if (announceStatus) trendStatus.textContent = `${data.reading_count} readings loaded.`;
+    };
+    refreshTrendCharts = renderTrendData;
     const loadTrendData = async () => {
         if (trendRequestController) trendRequestController.abort();
         const controller = new AbortController();
@@ -450,26 +512,7 @@ if (trendForm) {
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || `Trend request failed (${response.status}).`);
-            if (!Array.isArray(data.labels) || !Array.isArray(data.temperatures) || !Array.isArray(data.humidities) || !Array.isArray(data.reading_counts)) {
-                throw new Error('Trend response did not contain valid chart data.');
-            }
-
-            periodChartLabels = data.labels;
-            periodReadingCounts = data.reading_counts;
-            temperaturePeriodChart.data.labels = data.labels;
-            temperaturePeriodChart.data.datasets[0].data = data.temperatures;
-            humidityPeriodChart.data.labels = data.labels;
-            humidityPeriodChart.data.datasets[0].data = data.humidities;
-            temperaturePeriodChart.update();
-            humidityPeriodChart.update();
-            trendSummary.textContent = data.summary;
-            document.getElementById('temperature-period-label').textContent = data.period_label;
-            document.getElementById('humidity-period-label').textContent = data.period_label;
-            document.getElementById('temperature-period').setAttribute('aria-label', `Daily average temperature for ${data.period_label}`);
-            document.getElementById('humidity-period').setAttribute('aria-label', `Daily average humidity for ${data.period_label}`);
-            trendEmpty.hidden = data.reading_count > 0;
-            trendEmpty.textContent = `No sensor readings were recorded for ${data.period_label}. Missing days stay blank; no readings are generated.`;
-            trendStatus.textContent = `${data.reading_count} readings loaded.`;
+            renderTrendData(data, true);
 
             const currentUrl = new URL(window.location.href);
             currentUrl.search = new URLSearchParams({
@@ -537,10 +580,240 @@ function renderDeviceStatus() {
 }
 let pairedDeviceReportedAt = <?= json_encode($devicePresence['last_seen']) ?>;
 window.setInterval(() => {
-    if (secondsSincePairedDeviceReading !== null) {
+    if (!document.hidden && secondsSincePairedDeviceReading !== null) {
         secondsSincePairedDeviceReading += 1;
         renderDeviceStatus();
     }
 }, 1000);
+const monitoringRefreshButton = document.querySelector('[data-monitoring-refresh]');
+if (monitoringRefreshButton) {
+    const monitoringRefreshStatus = document.getElementById('monitoring-refresh-status');
+    const monitoringRefreshMeta = document.getElementById('monitoring-refresh-meta');
+    const monitoringTrendForm = document.getElementById('monitoring-trend-form');
+    const refreshInterval = 30000;
+    let refreshTimer = null;
+    let refreshController = null;
+
+    const updateRefreshTime = () => {
+        const time = new Intl.DateTimeFormat(undefined, {
+            hour: 'numeric',
+            minute: '2-digit',
+            second: '2-digit'
+        }).format(new Date());
+        monitoringRefreshMeta.textContent = `Auto-refreshes every 30 seconds · Last updated ${time}`;
+    };
+    const createCell = (value) => {
+        const cell = document.createElement('td');
+        cell.textContent = String(value);
+        return cell;
+    };
+    const createEmptyTableRow = (message) => {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 5;
+        cell.className = 'text-center text-muted py-5';
+        cell.textContent = message;
+        row.append(cell);
+        return row;
+    };
+    const renderRecentReadings = (readings, heatThreshold) => {
+        const body = document.getElementById('monitoring-readings-body');
+        body.replaceChildren();
+        if (readings.length === 0) {
+            body.append(createEmptyTableRow('No sensor readings yet.'));
+            return;
+        }
+        readings.forEach((reading) => {
+            const temperatureHigh = Number(reading.temperature) > heatThreshold;
+            const humidityHigh = Number(reading.humidity) > 80;
+            const statusLabel = temperatureHigh && humidityHigh
+                ? 'High temperature + humidity'
+                : (temperatureHigh ? 'High temperature' : (humidityHigh ? 'High humidity' : 'Safe'));
+            const row = document.createElement('tr');
+            row.append(
+                createCell(reading.recorded_at),
+                createCell(reading.device_id),
+                createCell(`${reading.temperature}°C`),
+                createCell(`${reading.humidity}%`)
+            );
+            const statusCell = document.createElement('td');
+            const statusChip = document.createElement('span');
+            statusChip.className = `chip ${temperatureHigh || humidityHigh ? 'chip-danger' : 'chip-success'}`;
+            statusChip.textContent = statusLabel;
+            statusCell.append(statusChip);
+            row.append(statusCell);
+            body.append(row);
+        });
+    };
+    const renderHighReadings = (readings, heatThreshold) => {
+        const body = document.getElementById('monitoring-high-readings-body');
+        body.replaceChildren();
+        if (readings.length === 0) {
+            body.append(createEmptyTableRow('No high sensor readings recorded.'));
+            return;
+        }
+        readings.forEach((reading) => {
+            const temperatureHigh = Number(reading.temperature) > heatThreshold;
+            const humidityHigh = Number(reading.humidity) > 80;
+            const row = document.createElement('tr');
+            row.append(
+                createCell(reading.recorded_at),
+                createCell(reading.device_id),
+                createCell(`${reading.temperature}°C`),
+                createCell(`${reading.humidity}%`)
+            );
+            const statusCell = document.createElement('td');
+            const statusChip = document.createElement('span');
+            statusChip.className = 'chip chip-danger';
+            statusChip.textContent = temperatureHigh && humidityHigh
+                ? 'Temperature + humidity'
+                : (temperatureHigh ? 'Temperature' : 'Humidity');
+            statusCell.append(statusChip);
+            row.append(statusCell);
+            body.append(row);
+        });
+    };
+    const renderMonitoringData = (data) => {
+        if (!Array.isArray(data.readings) || !Array.isArray(data.recent_readings) || !Array.isArray(data.high_readings)) {
+            throw new Error('Monitoring response did not contain valid readings.');
+        }
+        const threshold = Number(data.heat_threshold);
+        const latest = data.latest;
+        const temperature = latest ? Number(latest.temperature) : null;
+        const humidity = latest ? Number(latest.humidity) : null;
+        document.getElementById('monitor-heat-threshold').textContent = String(data.heat_threshold);
+        document.getElementById('high-readings-threshold').textContent = String(data.heat_threshold);
+        document.getElementById('recent-readings-note').textContent = `Latest ${data.recent_readings.length} of 30 entries from sensor_logs`;
+        document.getElementById('high-readings-count').textContent = `Latest ${data.high_readings.length} of 30 readings exceeding the `;
+
+        const temperatureValue = document.getElementById('monitor-temp');
+        const humidityValue = document.getElementById('monitor-humidity');
+        temperatureValue.textContent = Number.isFinite(temperature) ? `${temperature} °C` : '—';
+        humidityValue.textContent = Number.isFinite(humidity) ? `${humidity} %` : '—';
+        document.getElementById('monitor-temp-bar').style.width = Number.isFinite(temperature)
+            ? `${Math.min(100, Math.max(0, temperature / 60 * 100))}%`
+            : '0%';
+        document.getElementById('monitor-humid-bar').style.width = Number.isFinite(humidity)
+            ? `${Math.min(100, Math.max(0, humidity))}%`
+            : '0%';
+
+        const latestAlert = !latest
+            ? 'No readings'
+            : (temperature > threshold
+                ? 'Heat stress'
+                : (humidity < 60 ? 'Low humidity' : (humidity > 80 ? 'High humidity' : 'Safe')));
+        const alertStatus = document.getElementById('monitor-alert-status');
+        alertStatus.textContent = latestAlert;
+        alertStatus.className = `chip ${latestAlert === 'Safe' ? 'chip-success' : (latestAlert === 'No readings' ? 'chip-neutral' : 'chip-warning')}`;
+
+        renderRecentReadings(data.recent_readings, threshold);
+        renderHighReadings(data.high_readings, threshold);
+
+        const history = data.readings.slice().reverse();
+        chartLabels = history.map((reading) => reading.recorded_at);
+        temperatureHistoryChart.data.labels = chartLabels;
+        temperatureHistoryChart.data.datasets[0].data = history.map((reading) => Number(reading.temperature));
+        humidityHistoryChart.data.labels = chartLabels;
+        humidityHistoryChart.data.datasets[0].data = history.map((reading) => Number(reading.humidity));
+        temperatureHistoryChart.update('none');
+        humidityHistoryChart.update('none');
+        const historySummary = `Last ${history.length} readings · newest saved: ${data.latest_reading_label || 'none'}`;
+        document.getElementById('temperature-history-summary').textContent = historySummary;
+        document.getElementById('humidity-history-summary').textContent = historySummary;
+
+        const device = data.device;
+        document.getElementById('monitor-device-name').textContent = data.paired_device_name
+            || (latest ? latest.device_id : 'No paired device');
+        pairedDeviceIsConfigured = Boolean(device.paired);
+        pairedDeviceHasReported = Boolean(device.reading_matches_device);
+        secondsSincePairedDeviceReading = device.age_seconds === null ? null : Number(device.age_seconds);
+        pairedDeviceReportedAt = device.last_seen;
+        renderDeviceStatus();
+
+        const currentPeriod = monitoringTrendForm
+            ? monitoringTrendForm.querySelector('[name="period"]:checked').value
+            : null;
+        const currentMonth = monitoringTrendForm ? monitoringTrendForm.querySelector('[name="month"]').value : null;
+        const currentWeek = monitoringTrendForm ? monitoringTrendForm.querySelector('[name="week"]').value : null;
+        const trendSelectionMatches = monitoringTrendForm
+            && data.trend_selection
+            && data.trend_selection.period === currentPeriod
+            && data.trend_selection.month === currentMonth
+            && data.trend_selection.week === currentWeek;
+        if (data.trend && refreshTrendCharts && trendSelectionMatches) refreshTrendCharts(data.trend);
+    };
+    const buildRefreshUrl = () => {
+        const url = new URL(window.location.href);
+        url.search = '';
+        url.hash = '';
+        url.searchParams.set('monitoring_data', '1');
+        if (monitoringTrendForm) {
+            url.searchParams.set('period', monitoringTrendForm.querySelector('[name="period"]:checked').value);
+            url.searchParams.set('month', monitoringTrendForm.querySelector('[name="month"]').value);
+            url.searchParams.set('week', monitoringTrendForm.querySelector('[name="week"]').value);
+        }
+        return url;
+    };
+    const scheduleRefresh = () => {
+        if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+        refreshTimer = null;
+        if (!document.hidden) {
+            refreshTimer = window.setTimeout(() => {
+                refreshTimer = null;
+                refreshMonitoringData(false);
+            }, refreshInterval);
+        }
+    };
+    const refreshMonitoringData = async (manual) => {
+        if (document.hidden) return;
+        if (refreshTimer !== null) {
+            window.clearTimeout(refreshTimer);
+            refreshTimer = null;
+        }
+        if (refreshController) refreshController.abort();
+        const controller = new AbortController();
+        refreshController = controller;
+        monitoringRefreshButton.disabled = true;
+        monitoringRefreshButton.setAttribute('aria-busy', 'true');
+        if (manual) monitoringRefreshStatus.textContent = 'Refreshing monitoring data…';
+        try {
+            const response = await fetch(buildRefreshUrl(), {
+                cache: 'no-store',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                signal: controller.signal
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `Monitoring refresh failed (${response.status}).`);
+            renderMonitoringData(data);
+            updateRefreshTime();
+            monitoringRefreshStatus.textContent = manual ? 'Monitoring data refreshed.' : '';
+        } catch (error) {
+            if (error.name !== 'AbortError' && refreshController === controller) {
+                console.error('Unable to refresh monitoring data:', error);
+                monitoringRefreshStatus.textContent = 'Unable to refresh monitoring data. Try again.';
+            }
+        } finally {
+            if (refreshController === controller) {
+                refreshController = null;
+                monitoringRefreshButton.disabled = false;
+                monitoringRefreshButton.removeAttribute('aria-busy');
+                scheduleRefresh();
+            }
+        }
+    };
+
+    monitoringRefreshButton.addEventListener('click', () => refreshMonitoringData(true));
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+            refreshTimer = null;
+            if (refreshController) refreshController.abort();
+        } else {
+            refreshMonitoringData(false);
+        }
+    });
+    updateRefreshTime();
+    scheduleRefresh();
+}
 </script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
