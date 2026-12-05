@@ -741,6 +741,19 @@ function bindAjaxFilters() {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => update(buildUrl()), 300);
     });
+    const dateFrom = form.querySelector('input[name="date_from"]');
+    const dateTo = form.querySelector('input[name="date_to"]');
+    const syncDateBounds = () => {
+      if (!dateFrom || !dateTo) return;
+      dateTo.min = dateFrom.value;
+      dateFrom.max = dateTo.value;
+    };
+    form.querySelectorAll('input[type="date"]').forEach((dateInput) => {
+      dateInput.addEventListener('change', () => {
+        syncDateBounds();
+        update(buildUrl());
+      });
+    });
     form.addEventListener('filterchange', () => update(buildUrl()));
   });
 }

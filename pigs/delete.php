@@ -1,38 +1,81 @@
 <?php
-require __DIR__ . '/../includes/auth.php'; require_login(); require __DIR__ . '/../includes/db.php';
-require_once __DIR__ . '/../includes/notifications.php';
-notifications_ensure_schema($pdo);
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit('Method not allowed.'); }
+require __DIR__ . '/../includes/auth.php';
+require_login();
+require __DIR__ . '/../includes/db.php';
+require __DIR__ . '/../includes/audit.php';
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    exit('Method not allowed.');
+}
 verify_csrf();
+
 $pigId = (int) ($_POST['pig_id'] ?? 0);
-$pigStatement = $pdo->prepare('SELECT tag_number, category, weight, pen_number FROM pigs WHERE pig_id = :id');
-$pigStatement->execute(['id' => $pigId]);
-$pig = $pigStatement->fetch();
+$returnQueryInput = is_string($_POST['return_query'] ?? null) ? $_POST['return_query'] : '';
+parse_str($returnQueryInput, $returnFilters);
+$returnFilters = array_intersect_key($returnFilters, array_flip(['search', 'category', 'pen', 'status', 'sort']));
+foreach ($returnFilters as $filterName => $filterValue) {
+    if (!is_string($filterValue)) {
+        unset($returnFilters[$filterName]);
+    }
+}
+$returnQuery = http_build_query($returnFilters);
+$inventoryUrl = 'pigs/index.php' . ($returnQuery !== '' ? '?' . $returnQuery : '');
+
 try {
     $pdo->beginTransaction();
-    $statement = $pdo->prepare("UPDATE pigs SET status='dead' WHERE pig_id=:id AND status='active'");
-    $statement->execute(['id' => $pigId]);
-    if ($statement->rowCount() === 1 && $pig) {
-        $animalLabel = $pig['category'] === 'sow' ? 'Sow' : 'Pig';
-        notification_publish(
-            $pdo,
-            'pig_dead',
-            $animalLabel . ' marked dead',
-            $pig['tag_number'] . ' · ' . ucfirst($pig['category']) . ' · ' . number_format((float) $pig['weight'], 2) . ' kg · ' . ($pig['pen_number'] ?: 'No pen'),
-            'heart-crack',
-            'danger',
-            'pigs/edit.php?id=' . $pigId
-        );
-        require __DIR__ . '/../includes/audit.php';
-        audit_log($pdo, "Marked pig {$pig['tag_number']} as dead");
+    $pigStatement = $pdo->prepare('SELECT tag_number, category, weight, pen_number, status FROM pigs WHERE pig_id = :id FOR UPDATE');
+    $pigStatement->execute(['id' => $pigId]);
+    $pig = $pigStatement->fetch();
+    if (!$pig) {
+        $pdo->rollBack();
+        flash('error', 'Pig not found.');
+        redirect($inventoryUrl);
     }
+
+    $relatedStatement = $pdo->prepare(
+        'SELECT
+            (SELECT COUNT(*) FROM sale_items WHERE pig_id = :sale_pig_id) AS sale_count,
+            (SELECT COUNT(*) FROM sow_records WHERE pig_id = :sow_pig_id) AS sow_count'
+    );
+    $relatedStatement->execute(['sale_pig_id' => $pigId, 'sow_pig_id' => $pigId]);
+    $relatedRecords = $relatedStatement->fetch();
+    $linkedRecords = [];
+    if ((int) $relatedRecords['sale_count'] > 0) {
+        $linkedRecords[] = 'sales';
+    }
+    if ((int) $relatedRecords['sow_count'] > 0) {
+        $linkedRecords[] = 'sow records';
+    }
+    if ($linkedRecords) {
+        $pdo->rollBack();
+        flash('error', 'Cannot delete this pig because it is linked to ' . implode(' and ', $linkedRecords) . '.');
+        redirect($inventoryUrl);
+    }
+
+    $deleteStatement = $pdo->prepare('DELETE FROM pigs WHERE pig_id = :id');
+    $deleteStatement->execute(['id' => $pigId]);
+    if ($deleteStatement->rowCount() !== 1) {
+        throw new PDOException('Pig was not deleted.');
+    }
+    audit_log(
+        $pdo,
+        "Deleted pig {$pig['tag_number']}",
+        "Category: {$pig['category']}; Status: {$pig['status']}; Weight: {$pig['weight']} kg; Pen: {$pig['pen_number']}",
+        null
+    );
     $pdo->commit();
 } catch (PDOException $exception) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    error_log('Unable to mark pig dead and create notification: ' . $exception->getMessage());
-    flash('error', 'Unable to mark the pig as dead. No changes were saved.');
-    redirect('pigs/index.php');
+    error_log('Unable to delete pig: ' . $exception->getMessage());
+    $message = $exception->getCode() === '23000'
+        ? 'Cannot delete this pig because it is still linked to related records.'
+        : 'Unable to delete the pig. No changes were saved.';
+    flash('error', $message);
+    redirect($inventoryUrl);
 }
-flash('success','Pig marked as dead.'); redirect('pigs/index.php');
+
+flash('success', 'Pig ' . $pig['tag_number'] . ' was permanently deleted.');
+redirect($inventoryUrl);

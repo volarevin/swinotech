@@ -147,6 +147,20 @@ body, .app-sidebar, .app-main, .topbar, .content, .card, .table-shell, .filter-b
 .content .btn-outline-light.primary-action { color: #fff; background: #b93030; border-color: #ffb0b0; }
 .content .btn-danger { color: #fff; background: #b9303038; border-color: #ffb0b066; }
 .content .btn-danger:hover { color: #fff; background: #b930306b; border-color: #ffd0d0; }
+.content .pig-table-actions .action-delete { color: #fff; background: var(--brand); border-color: var(--brand); }
+.content .pig-table-actions .action-delete:hover, .content .pig-table-actions .action-delete:focus-visible { color: #fff; background: var(--brand-dark); border-color: var(--brand-dark); }
+.pig-filter-bar .pig-filter-select { width: 100%; min-width: 0; }
+.pig-filter-bar .pig-filter-select .filter-select-toggle { width: 100%; min-width: 0; }
+.pig-filter-bar .pig-filter-select .filter-select-menu { min-width: 100%; }
+.sales-filter-bar { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); gap: 12px; align-items: end; }
+.sales-search, .sales-filter-controls { min-width: 0; }
+.sales-filter-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sales-filter-field { display: grid; min-width: 0; gap: 5px; }
+.sales-filter-field > label, .sales-filter-label { margin: 0; color: var(--muted); font-size: 11px; font-weight: 700; }
+.sales-filter-field input[type="date"], .sales-filter-field .filter-select { width: 100%; min-width: 0; }
+.sales-filter-field .filter-select-menu { min-width: 100%; }
+@media (max-width: 991px) { .sales-filter-bar { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 575px) { .sales-filter-controls { grid-template-columns: minmax(0, 1fr); } }
 .content .btn-outline-danger { color: #ffd0d0; background: #b930301f; border-color: #ffb0b066; }
 .content .btn-outline-danger:hover { color: #fff; background: #b930306b; border-color: #ffd0d0; }
 .content .btn-outline-secondary,

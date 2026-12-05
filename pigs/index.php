@@ -3,6 +3,16 @@ require __DIR__ . '/../includes/auth.php'; require_login(); require __DIR__ . '/
 $pageTitle = 'Pig Inventory';
 $role = $_SESSION['role'] ?? 'staff';
 $search = trim($_GET['search'] ?? ''); $category = $_GET['category'] ?? ''; $status = $_GET['status'] ?? 'all';
+$sortOptions = [
+    'newest' => ['label' => 'Newest first', 'order' => 'date_added DESC, pig_id DESC'],
+    'oldest' => ['label' => 'Oldest first', 'order' => 'date_added ASC, pig_id ASC'],
+    'tag_asc' => ['label' => 'Tag A-Z', 'order' => 'tag_number ASC, pig_id ASC'],
+    'tag_desc' => ['label' => 'Tag Z-A', 'order' => 'tag_number DESC, pig_id DESC'],
+    'weight_asc' => ['label' => 'Weight low-high', 'order' => 'weight ASC, pig_id ASC'],
+    'weight_desc' => ['label' => 'Weight high-low', 'order' => 'weight DESC, pig_id DESC'],
+];
+$sort = is_string($_GET['sort'] ?? null) ? $_GET['sort'] : 'newest';
+if (!isset($sortOptions[$sort])) $sort = 'newest';
 $penValues = $pdo->query('SELECT DISTINCT pen_number FROM pigs ORDER BY pen_number')->fetchAll(PDO::FETCH_COLUMN);
 $pens = []; $hasUnassignedPen = false;
 foreach ($penValues as $penValue) {
@@ -14,8 +24,20 @@ $pens = array_values(array_unique($pens));
 $pen = is_string($_GET['pen'] ?? null) ? trim($_GET['pen']) : 'all';
 $statuses = ['all', 'active', 'dead', 'sold'];
 if (!in_array($status, $statuses, true)) $status = 'all';
-if ($pen !== 'all' && $pen !== '__unassigned__' && !in_array($pen, $pens, true)) $pen = 'all';
-if ($pen === '__unassigned__' && !$hasUnassignedPen) $pen = 'all';
+if ($pen !== 'all' && $pen !== '__unassigned__' && !in_array($pen, $pens, true)) {
+    if (preg_match('/^Pen \d+$/i', $pen)) {
+        $pens[] = $pen;
+    } else {
+        $pen = 'all';
+    }
+}
+$inventoryReturnQuery = http_build_query([
+    'search' => $search,
+    'category' => $category,
+    'pen' => $pen,
+    'status' => $status,
+    'sort' => $sort,
+]);
 $sql = 'SELECT * FROM pigs WHERE 1=1'; $params = [];
 if ($status !== 'all') {
     $sql .= ' AND status = :status'; $params['status'] = $status;
@@ -31,7 +53,7 @@ if ($pen === '__unassigned__') {
 } elseif ($pen !== 'all') {
     $sql .= ' AND TRIM(pen_number) = :pen'; $params['pen'] = $pen;
 }
-$sql .= ' ORDER BY date_added DESC, pig_id DESC'; $statement = $pdo->prepare($sql); $statement->execute($params); $pigs = $statement->fetchAll();
+$sql .= ' ORDER BY ' . $sortOptions[$sort]['order']; $statement = $pdo->prepare($sql); $statement->execute($params); $pigs = $statement->fetchAll();
 if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest') {
     require __DIR__ . '/_results.php';
     exit;
@@ -39,11 +61,12 @@ if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest') {
 require __DIR__ . '/../includes/header.php';
 ?>
 <div class="page-heading"><div><p class="eyebrow">Herd register</p><h2>Pig inventory</h2><p>All pigs are shown by default; use the status filter to narrow the inventory.</p></div><a class="btn btn-danger primary-action" href="add.php">+ Add pig</a></div>
-<form class="filter-bar row g-2 mb-3" method="get" action="index.php" data-pig-filter>
-    <div class="col-md-5"><label class="visually-hidden" for="pig-search">Search pigs</label><input id="pig-search" class="form-control" name="search" value="<?= e($search) ?>" placeholder="Search tag number or pen" autocomplete="off"></div>
-    <div class="col-md-3"><div class="filter-select" data-filter-select><label class="visually-hidden" for="pig-category">Pig category</label><input type="hidden" id="pig-category" name="category" value="<?= e($category) ?>"><button class="filter-select-toggle" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="pig-category-options" data-filter-select-toggle><?= e($category !== '' ? ucfirst($category) : 'All categories') ?><i data-lucide="chevron-down" aria-hidden="true"></i></button><div class="filter-select-menu" id="pig-category-options" role="listbox" hidden><?php foreach(['','boar','fattener','sow','piglet'] as $item): ?><button type="button" role="option" aria-selected="<?= $category === $item ? 'true' : 'false' ?>" data-filter-option="<?= e($item) ?>"><?= e($item !== '' ? ucfirst($item) : 'All categories') ?></button><?php endforeach; ?></div></div></div>
-    <div class="col-md-2"><div class="filter-select" data-filter-select><label class="visually-hidden" for="pig-pen">Pig pen</label><input type="hidden" id="pig-pen" name="pen" value="<?= e($pen) ?>"><button class="filter-select-toggle" type="button" aria-label="Filter by pen" aria-haspopup="listbox" aria-expanded="false" aria-controls="pig-pen-options" data-filter-select-toggle><?= e($pen === 'all' ? 'All pens' : ($pen === '__unassigned__' ? 'Unassigned' : $pen)) ?><i data-lucide="chevron-down" aria-hidden="true"></i></button><div class="filter-select-menu" id="pig-pen-options" role="listbox" hidden><button type="button" role="option" aria-selected="<?= $pen === 'all' ? 'true' : 'false' ?>" data-filter-option="all">All pens</button><?php if ($hasUnassignedPen): ?><button type="button" role="option" aria-selected="<?= $pen === '__unassigned__' ? 'true' : 'false' ?>" data-filter-option="__unassigned__">Unassigned</button><?php endif; ?><?php foreach ($pens as $penValue): ?><button type="button" role="option" aria-selected="<?= $pen === $penValue ? 'true' : 'false' ?>" data-filter-option="<?= e($penValue) ?>"><?= e($penValue) ?></button><?php endforeach; ?></div></div></div>
-    <div class="col-md-2"><div class="filter-select" data-filter-select><label class="visually-hidden" for="pig-status">Pig status</label><input type="hidden" id="pig-status" name="status" value="<?= e($status) ?>"><button class="filter-select-toggle" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="pig-status-options" data-filter-select-toggle><?= e($status === 'all' ? 'Show all' : ucfirst($status)) ?><i data-lucide="chevron-down" aria-hidden="true"></i></button><div class="filter-select-menu" id="pig-status-options" role="listbox" hidden><?php foreach ($statuses as $item): ?><button type="button" role="option" aria-selected="<?= $status === $item ? 'true' : 'false' ?>" data-filter-option="<?= e($item) ?>"><?= e($item === 'all' ? 'Show all' : ucfirst($item)) ?></button><?php endforeach; ?></div></div></div>
+<form class="filter-bar row g-2 mb-3 pig-filter-bar" method="get" action="index.php" data-pig-filter>
+    <div class="col-12 col-xl-4"><label class="visually-hidden" for="pig-search">Search pigs</label><input id="pig-search" class="form-control" name="search" value="<?= e($search) ?>" placeholder="Search tag number or pen" autocomplete="off"></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="filter-select pig-filter-select" data-filter-select><label class="visually-hidden" for="pig-category">Pig category</label><input type="hidden" id="pig-category" name="category" value="<?= e($category) ?>"><button class="filter-select-toggle" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="pig-category-options" data-filter-select-toggle><?= e($category !== '' ? ucfirst($category) : 'All categories') ?><i data-lucide="chevron-down" aria-hidden="true"></i></button><div class="filter-select-menu" id="pig-category-options" role="listbox" hidden><?php foreach(['','boar','fattener','sow','piglet'] as $item): ?><button type="button" role="option" aria-selected="<?= $category === $item ? 'true' : 'false' ?>" data-filter-option="<?= e($item) ?>"><?= e($item !== '' ? ucfirst($item) : 'All categories') ?></button><?php endforeach; ?></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="filter-select pig-filter-select" data-filter-select><label class="visually-hidden" for="pig-pen">Pig pen</label><input type="hidden" id="pig-pen" name="pen" value="<?= e($pen) ?>"><button class="filter-select-toggle" type="button" aria-label="Filter by pen" aria-haspopup="listbox" aria-expanded="false" aria-controls="pig-pen-options" data-filter-select-toggle><?= e($pen === 'all' ? 'All pens' : ($pen === '__unassigned__' ? 'Unassigned' : $pen)) ?><i data-lucide="chevron-down" aria-hidden="true"></i></button><div class="filter-select-menu" id="pig-pen-options" role="listbox" hidden><button type="button" role="option" aria-selected="<?= $pen === 'all' ? 'true' : 'false' ?>" data-filter-option="all">All pens</button><?php if ($hasUnassignedPen || $pen === '__unassigned__'): ?><button type="button" role="option" aria-selected="<?= $pen === '__unassigned__' ? 'true' : 'false' ?>" data-filter-option="__unassigned__">Unassigned</button><?php endif; ?><?php foreach ($pens as $penValue): ?><button type="button" role="option" aria-selected="<?= $pen === $penValue ? 'true' : 'false' ?>" data-filter-option="<?= e($penValue) ?>"><?= e($penValue) ?></button><?php endforeach; ?></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="filter-select pig-filter-select" data-filter-select><label class="visually-hidden" for="pig-status">Pig status</label><input type="hidden" id="pig-status" name="status" value="<?= e($status) ?>"><button class="filter-select-toggle" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="pig-status-options" data-filter-select-toggle><?= e($status === 'all' ? 'Show all' : ucfirst($status)) ?><i data-lucide="chevron-down" aria-hidden="true"></i></button><div class="filter-select-menu" id="pig-status-options" role="listbox" hidden><?php foreach ($statuses as $item): ?><button type="button" role="option" aria-selected="<?= $status === $item ? 'true' : 'false' ?>" data-filter-option="<?= e($item) ?>"><?= e($item === 'all' ? 'Show all' : ucfirst($item)) ?></button><?php endforeach; ?></div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="filter-select pig-filter-select" data-filter-select><label class="visually-hidden" for="pig-sort">Sort pigs</label><input type="hidden" id="pig-sort" name="sort" value="<?= e($sort) ?>"><button class="filter-select-toggle" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="pig-sort-options" data-filter-select-toggle><?= e($sortOptions[$sort]['label']) ?><i data-lucide="chevron-down" aria-hidden="true"></i></button><div class="filter-select-menu" id="pig-sort-options" role="listbox" hidden><?php foreach ($sortOptions as $value => $option): ?><button type="button" role="option" aria-selected="<?= $sort === $value ? 'true' : 'false' ?>" data-filter-option="<?= e($value) ?>"><?= e($option['label']) ?></button><?php endforeach; ?></div></div></div>
     <div class="col-12"><span class="filter-status text-muted small" data-pig-filter-status role="status" aria-live="polite"></span></div>
 </form>
 <?php require __DIR__ . '/_results.php'; ?>

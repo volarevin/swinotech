@@ -6,6 +6,17 @@ require_once __DIR__ . '/../includes/notifications.php';
 notifications_ensure_schema($pdo);
 
 $id = (int) ($_GET['id'] ?? $_POST['pig_id'] ?? 0);
+$requestData = $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : $_GET;
+$returnQueryInput = is_string($requestData['return_query'] ?? null) ? $requestData['return_query'] : '';
+parse_str($returnQueryInput, $returnFilters);
+$returnFilters = array_intersect_key($returnFilters, array_flip(['search', 'category', 'pen', 'status', 'sort']));
+foreach ($returnFilters as $filterName => $filterValue) {
+    if (!is_string($filterValue)) {
+        unset($returnFilters[$filterName]);
+    }
+}
+$returnQuery = http_build_query($returnFilters);
+$inventoryUrl = 'index.php' . ($returnQuery !== '' ? '?' . $returnQuery : '');
 $statement = $pdo->prepare('SELECT * FROM pigs WHERE pig_id = :id');
 $statement->execute(['id' => $id]);
 $pig = $statement->fetch();
@@ -71,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         audit_log($pdo, "Updated pig {$tag}", "Tag: {$pig['tag_number']}; Category: {$pig['category']}; Weight: {$pig['weight']} kg; Pen: {$pig['pen_number']}; Status: {$pig['status']}", "Tag: {$tag}; Category: {$category}; Weight: {$_POST['weight']} kg; Pen: Pen " . (int) $penDigits . "; Status: {$status}");
         $pdo->commit();
         flash('success', 'Pig updated as ' . $tag . '.');
-        redirect('pigs/index.php');
+        redirect('pigs/' . $inventoryUrl);
     } catch (InvalidArgumentException $exception) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -88,10 +99,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 require __DIR__ . '/../includes/header.php';
 ?>
-<div class="page-heading"><div><p class="eyebrow"><a class="back-button" href="index.php" aria-label="Back to pig inventory" title="Back to pig inventory"><i data-lucide="arrow-left" aria-hidden="true"></i></a>Herd register</p><h2>Edit <?= e($pig['tag_number']) ?></h2><p>The tag prefix follows the selected category automatically.</p></div></div>
+<div class="page-heading"><div><p class="eyebrow"><a class="back-button" href="<?= e($inventoryUrl) ?>" aria-label="Back to pig inventory" title="Back to pig inventory"><i data-lucide="arrow-left" aria-hidden="true"></i></a>Herd register</p><h2>Edit <?= e($pig['tag_number']) ?></h2><p>The tag prefix follows the selected category automatically.</p></div></div>
 <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
 <div class="card form-card"><form method="post" class="form-stack">
-    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="pig_id" value="<?= $id ?>">
+    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="pig_id" value="<?= $id ?>"><input type="hidden" name="return_query" value="<?= e($returnQuery) ?>">
     <div class="form-field"><label class="form-label">Category</label><div class="filter-select compact-form-select" data-filter-select><input type="hidden" name="category" id="pig-category" value="<?= e($category) ?>"><button class="filter-select-toggle" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="edit-pig-category-options" data-filter-select-toggle><?= e(ucfirst($category)) ?><i data-lucide="chevron-down" aria-hidden="true"></i></button><div class="filter-select-menu" id="edit-pig-category-options" role="listbox" hidden><?php foreach ($categories as $value => $prefix): ?><button type="button" role="option" aria-selected="<?= $category === $value ? 'true' : 'false' ?>" data-filter-option="<?= e($value) ?>"><?= e(ucfirst($value)) ?> (<?= $prefix ?>)</button><?php endforeach; ?></div></div></div>
     <div class="form-field"><label class="form-label">Tag number<div class="input-group"><span class="input-group-text" id="tag-prefix"><?= e($categories[$category] ?? 'B') ?>-</span><input class="form-control" name="tag_number" id="tag-number" inputmode="numeric" pattern="[0-9]*" maxlength="6" value="<?= e($tagNumber) ?>" required></div><div class="form-text">The category prefix and numeric suffix stay synchronized.</div></label></div>
     <div class="form-field"><label class="form-label">Weight (kg)<input class="form-control" type="number" step=".01" min="0" name="weight" required value="<?= e($pig['weight']) ?>"></label></div>
