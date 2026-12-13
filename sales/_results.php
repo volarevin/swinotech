@@ -1,8 +1,8 @@
 <?php require_once __DIR__ . '/../includes/auth.php';
 require_login(); ?>
-<div class="table-shell" id="sales-results" aria-busy="false"><?php if ($dateRangeError !== null): ?>
+<div class="table-shell" id="sales-results" aria-busy="false" data-table-pagination data-table-page="0"><?php if ($dateRangeError !== null): ?>
         <div class="alert alert-danger m-3" role="alert"><?= e($dateRangeError) ?></div><?php endif; ?>
-    <div class="table-responsive">
+    <div class="table-responsive" id="sales-results-table" data-table-page-list>
         <table class="table table-hover">
             <thead>
                 <tr>
@@ -15,7 +15,7 @@ require_login(); ?>
                 </tr>
             </thead>
             <tbody><?php foreach ($sales as $sale): ?>
-                    <tr>
+                    <tr data-table-page-item>
                         <td>#<?= e(sale_reference((int) $sale['sale_id'])) ?></td>
                         <td class="fw-bold"><?= e($sale['buyer_name']) ?></td>
                         <td><?= e($sale['sale_date']) ?></td>
@@ -30,4 +30,13 @@ require_login(); ?>
             </tbody>
         </table>
     </div>
+    <nav class="table-pagination" aria-label="Sales pages" data-table-page-controls hidden>
+        <button class="btn btn-sm btn-outline-secondary table-page-button" type="button" data-table-page-step="-1" aria-controls="sales-results-table" aria-label="Previous sales" disabled>
+            <i data-lucide="chevron-left" aria-hidden="true"></i><span>Previous</span>
+        </button>
+        <span class="table-pagination-status" data-table-page-status aria-live="polite" aria-atomic="true"></span>
+        <button class="btn btn-sm btn-outline-secondary table-page-button" type="button" data-table-page-step="1" aria-controls="sales-results-table" aria-label="Next sales">
+            <span>Next</span><i data-lucide="chevron-right" aria-hidden="true"></i>
+        </button>
+    </nav>
 </div>

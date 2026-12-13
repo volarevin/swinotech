@@ -1,7 +1,7 @@
 <?php require_once __DIR__ . '/../includes/auth.php';
 require_login(); ?>
-<div class="table-shell" id="pig-results" aria-busy="false">
-    <div class="table-responsive">
+<div class="table-shell" id="pig-results" aria-busy="false" data-table-pagination data-table-page="0">
+    <div class="table-responsive" id="pig-results-table" data-table-page-list>
         <table class="table table-hover">
             <thead>
                 <tr>
@@ -10,12 +10,13 @@ require_login(); ?>
                     <th>Weight</th>
                     <th>Pen</th>
                     <th>Status</th>
+                    <th>Date of birth</th>
                     <th>Date added</th>
                     <th></th>
                 </tr>
             </thead>
             <tbody><?php foreach ($pigs as $pig): ?>
-                    <tr>
+                    <tr data-table-page-item>
                         <td class="fw-bold"><?= e($pig['tag_number']) ?></td>
                         <td><?= e(ucfirst($pig['category'])) ?></td>
                         <td><?= e($pig['weight']) ?> kg</td>
@@ -23,11 +24,12 @@ require_login(); ?>
                         <td><span
                                 class="chip chip-<?= $pig['status'] === 'active' ? 'success' : ($pig['status'] === 'dead' ? 'danger' : 'neutral') ?>"><?= e(ucfirst($pig['status'])) ?></span>
                         </td>
+                        <td><?= e($pig['birth_date'] ?: '—') ?></td>
                         <td><?= e($pig['date_added']) ?></td>
                         <td class="text-end">
-                            <div class="table-actions pig-table-actions"><a class="btn btn-outline-secondary action-edit"
+                            <div class="table-actions pig-table-actions"><?php if ($pig['status'] !== 'sold'): ?><a class="btn btn-outline-secondary action-edit"
                                     href="edit.php?id=<?= (int) $pig['pig_id'] ?>&amp;return_query=<?= e(rawurlencode($inventoryReturnQuery)) ?>"><i
-                                        data-lucide="pencil" aria-hidden="true"></i><span>Edit</span></a>
+                                        data-lucide="pencil" aria-hidden="true"></i><span>Edit</span></a><?php endif; ?>
                                 <form method="post" action="delete.php"><input type="hidden" name="csrf_token"
                                         value="<?= e(csrf_token()) ?>"><input type="hidden" name="pig_id"
                                         value="<?= (int) $pig['pig_id'] ?>"><input type="hidden" name="return_query"
@@ -40,9 +42,18 @@ require_login(); ?>
                         </td>
                     </tr><?php endforeach; ?><?php if (!$pigs): ?>
                     <tr>
-                        <td colspan="7" class="text-center text-muted py-5">No pigs match these filters.</td>
+                        <td colspan="8" class="text-center text-muted py-5">No pigs match these filters.</td>
                     </tr><?php endif; ?>
             </tbody>
         </table>
     </div>
+    <nav class="table-pagination" aria-label="Pig inventory pages" data-table-page-controls hidden>
+        <button class="btn btn-sm btn-outline-secondary table-page-button" type="button" data-table-page-step="-1" aria-controls="pig-results-table" aria-label="Previous pigs" disabled>
+            <i data-lucide="chevron-left" aria-hidden="true"></i><span>Previous</span>
+        </button>
+        <span class="table-pagination-status" data-table-page-status aria-live="polite" aria-atomic="true"></span>
+        <button class="btn btn-sm btn-outline-secondary table-page-button" type="button" data-table-page-step="1" aria-controls="pig-results-table" aria-label="Next pigs">
+            <span>Next</span><i data-lucide="chevron-right" aria-hidden="true"></i>
+        </button>
+    </nav>
 </div>

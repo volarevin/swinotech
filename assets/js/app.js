@@ -341,6 +341,160 @@ const updateNotificationListHeights = () => {
 updateNotificationListHeights();
 window.addEventListener('resize', updateNotificationListHeights);
 
+const notificationItemsPerPage = 5;
+const reserveNotificationPageHeight = (list, items) => {
+  if (!items.length || list.getClientRects().length === 0) {
+    list.style.removeProperty('--notification-page-height');
+    return;
+  }
+
+  const hiddenStates = items.map((item) => item.hidden);
+  items.forEach((item) => { item.hidden = false; });
+  const gap = Number.parseFloat(window.getComputedStyle(list).rowGap) || 0;
+  const heights = items.map((item) => item.getBoundingClientRect().height);
+  items.forEach((item, index) => { item.hidden = hiddenStates[index]; });
+
+  let maxPageHeight = 0;
+  for (let start = 0; start < heights.length; start += notificationItemsPerPage) {
+    const pageHeights = heights.slice(start, start + notificationItemsPerPage);
+    const pageHeight = pageHeights.reduce((total, height) => total + height, 0)
+      + gap * Math.max(0, pageHeights.length - 1);
+    maxPageHeight = Math.max(maxPageHeight, pageHeight);
+  }
+  list.style.setProperty('--notification-page-height', `${maxPageHeight}px`);
+};
+const updateNotificationPagination = () => {
+  document.querySelectorAll('[data-notification-pagination]').forEach((container) => {
+    const list = container.querySelector('[data-notification-page-list]');
+    const controls = container.querySelector('[data-notification-page-controls]');
+    const previous = container.querySelector('[data-notification-page-step="-1"]');
+    const next = container.querySelector('[data-notification-page-step="1"]');
+    const status = container.querySelector('[data-notification-page-status]');
+    if (!list || !controls || !previous || !next || !status) {
+      console.error('Notification pagination markup is incomplete.');
+      return;
+    }
+
+    const items = Array.from(list.children).filter((item) => item.hasAttribute('data-notification'));
+    reserveNotificationPageHeight(list, items);
+    const pageCount = Math.max(1, Math.ceil(items.length / notificationItemsPerPage));
+    const requestedPage = Number.parseInt(container.dataset.notificationPage || '0', 10);
+    const page = Math.min(Math.max(Number.isInteger(requestedPage) ? requestedPage : 0, 0), pageCount - 1);
+    const firstItem = page * notificationItemsPerPage;
+    container.dataset.notificationPage = String(page);
+    items.forEach((item, index) => {
+      item.hidden = index < firstItem || index >= firstItem + notificationItemsPerPage;
+    });
+
+    controls.hidden = items.length <= notificationItemsPerPage;
+    previous.disabled = page === 0;
+    next.disabled = page >= pageCount - 1;
+    status.textContent = items.length
+      ? `Showing ${firstItem + 1}-${Math.min(firstItem + notificationItemsPerPage, items.length)} of ${items.length}`
+      : 'No unread notifications';
+  });
+};
+document.querySelectorAll('[data-notification-pagination]').forEach((container) => {
+  container.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-notification-page-step]');
+    if (!button || !container.contains(button) || button.disabled) return;
+    const pageStep = Number(button.dataset.notificationPageStep);
+    const currentPage = Number.parseInt(container.dataset.notificationPage || '0', 10);
+    container.dataset.notificationPage = String(Math.max(0, currentPage + pageStep));
+    updateNotificationPagination();
+  });
+});
+updateNotificationPagination();
+let notificationPaginationResizeFrame = 0;
+window.addEventListener('resize', () => {
+  if (notificationPaginationResizeFrame) return;
+  notificationPaginationResizeFrame = window.requestAnimationFrame(() => {
+    notificationPaginationResizeFrame = 0;
+    updateNotificationPagination();
+  });
+});
+
+const defaultTableItemsPerPage = 15;
+const reserveTablePageHeight = (list, items, itemsPerPage) => {
+  if (items.length <= itemsPerPage || list.getClientRects().length === 0) {
+    list.style.removeProperty('--table-page-height');
+    return;
+  }
+
+  const hiddenStates = items.map((item) => item.hidden);
+  items.forEach((item) => { item.hidden = false; });
+  const table = list.querySelector('table');
+  const headerHeight = table?.tHead?.getBoundingClientRect().height || 0;
+  const rowHeights = items.map((item) => item.getBoundingClientRect().height);
+  items.forEach((item, index) => { item.hidden = hiddenStates[index]; });
+
+  let maxPageHeight = 0;
+  for (let start = 0; start < rowHeights.length; start += itemsPerPage) {
+    const pageHeight = rowHeights
+      .slice(start, start + itemsPerPage)
+      .reduce((total, height) => total + height, 0);
+    maxPageHeight = Math.max(maxPageHeight, pageHeight);
+  }
+  list.style.setProperty('--table-page-height', `${Math.ceil(headerHeight + maxPageHeight)}px`);
+};
+
+const updateTablePagination = () => {
+  document.querySelectorAll('[data-table-pagination]').forEach((container) => {
+    const list = container.querySelector('[data-table-page-list]');
+    const controls = container.querySelector('[data-table-page-controls]');
+    const previous = container.querySelector('[data-table-page-step="-1"]');
+    const next = container.querySelector('[data-table-page-step="1"]');
+    const status = container.querySelector('[data-table-page-status]');
+    if (!list || !controls || !previous || !next || !status) {
+      console.error('Table pagination markup is incomplete.');
+      return;
+    }
+
+    const items = Array.from(list.querySelectorAll('tbody > tr[data-table-page-item]'));
+    const configuredPageSize = Number(container.dataset.tablePageSize);
+    const itemsPerPage = Number.isInteger(configuredPageSize) && configuredPageSize > 0
+      ? configuredPageSize
+      : defaultTableItemsPerPage;
+    reserveTablePageHeight(list, items, itemsPerPage);
+    const pageCount = Math.max(1, Math.ceil(items.length / itemsPerPage));
+    const requestedPage = Number.parseInt(container.dataset.tablePage || '0', 10);
+    const page = Math.min(Math.max(Number.isInteger(requestedPage) ? requestedPage : 0, 0), pageCount - 1);
+    const firstItem = page * itemsPerPage;
+    container.dataset.tablePage = String(page);
+    items.forEach((item, index) => {
+      item.hidden = index < firstItem || index >= firstItem + itemsPerPage;
+    });
+
+    controls.hidden = items.length <= itemsPerPage;
+    previous.disabled = page === 0;
+    next.disabled = page >= pageCount - 1;
+    const statusText = items.length
+      ? `Showing ${firstItem + 1}-${Math.min(firstItem + itemsPerPage, items.length)} of ${items.length}`
+      : 'No records to display';
+    if (status.textContent !== statusText) status.textContent = statusText;
+  });
+};
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-table-page-step]');
+  const container = button?.closest('[data-table-pagination]');
+  if (!container || button.disabled) return;
+  const pageStep = Number(button.dataset.tablePageStep);
+  const currentPage = Number.parseInt(container.dataset.tablePage || '0', 10);
+  container.dataset.tablePage = String(Math.max(0, currentPage + pageStep));
+  updateTablePagination();
+});
+window.refreshTablePagination = updateTablePagination;
+updateTablePagination();
+let tablePaginationResizeFrame = 0;
+window.addEventListener('resize', () => {
+  if (tablePaginationResizeFrame) return;
+  tablePaginationResizeFrame = window.requestAnimationFrame(() => {
+    tablePaginationResizeFrame = 0;
+    updateTablePagination();
+  });
+});
+
 const setPopupState = (popover, toggle, open) => {
   const timer = popupTimers.get(popover);
   if (timer) window.clearTimeout(timer);
@@ -430,6 +584,7 @@ document.addEventListener('submit', async (event) => {
       if (item.dataset.notificationId === notificationId) item.remove();
     });
     updateNotificationListHeights();
+    updateNotificationPagination();
     let remainingUnread = 0;
     document.querySelectorAll('[data-notification-count]').forEach((count) => {
       remainingUnread = Math.max(0, (Number(count.textContent) || 0) - 1);
@@ -480,6 +635,7 @@ document.addEventListener('submit', async (event) => {
 
     document.querySelectorAll('[data-notification]').forEach((item) => item.remove());
     updateNotificationListHeights();
+    updateNotificationPagination();
     document.querySelectorAll('[data-notification-count]').forEach((count) => { count.textContent = '0'; });
     document.querySelectorAll('.alert-count[data-notification-count]').forEach((badge) => { badge.hidden = true; });
     document.querySelectorAll('[data-notification-read-all-form]').forEach((readAllForm) => { readAllForm.hidden = true; });
@@ -519,7 +675,7 @@ document.querySelectorAll('[data-calendar]').forEach((calendar) => {
   }
   const eventsByDate = new Map();
   events.forEach((event) => {
-    const date = event.expected_farrowing_date;
+    const date = event.event_date;
     if (!date) return;
     if (!eventsByDate.has(date)) eventsByDate.set(date, []);
     eventsByDate.get(date).push(event);
@@ -537,7 +693,7 @@ document.querySelectorAll('[data-calendar]').forEach((calendar) => {
 
   const render = (direction = 0) => {
     monthLabel.textContent = calendarMonthFormatter.format(monthCursor);
-    title.textContent = 'Farrowing calendar';
+    title.textContent = 'Farm calendar';
     const firstDayOffset = (monthCursor.getDay() + 6) % 7;
     const daysInMonth = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0).getDate();
     const totalCells = Math.ceil((firstDayOffset + daysInMonth) / 7) * 7;
@@ -547,6 +703,11 @@ document.querySelectorAll('[data-calendar]').forEach((calendar) => {
       const date = new Date(monthCursor.getFullYear(), monthCursor.getMonth(), index - firstDayOffset + 1);
       const key = calendarDateKey(date);
       const dayEvents = eventsByDate.get(key) || [];
+      const eventTypes = new Set(dayEvents.map((event) => event.event_type));
+      const eventIndicators = [
+        ...(eventTypes.has('farrowing') ? ['<i class="calendar-event-dot calendar-event-dot--farrowing"></i>'] : []),
+        ...(eventTypes.has('category_change') ? ['<i class="calendar-event-dot calendar-event-dot--category-change"></i>'] : [])
+      ].join('');
       const day = document.createElement('button');
       day.type = 'button';
       day.className = 'calendar-day';
@@ -554,10 +715,15 @@ document.querySelectorAll('[data-calendar]').forEach((calendar) => {
       if (key === calendarDateKey(today)) day.classList.add('is-today');
       if (key === selectedDate) day.classList.add('is-selected');
       day.setAttribute('role', 'gridcell');
-      day.setAttribute('aria-label', `${calendarDateFormatter.format(date)}${dayEvents.length ? `, ${dayEvents.length} farrowing reminder${dayEvents.length === 1 ? '' : 's'}` : ''}`);
+      const reminderDescriptions = [];
+      const farrowingCount = dayEvents.filter((event) => event.event_type === 'farrowing').length;
+      const categoryChangeCount = dayEvents.filter((event) => event.event_type === 'category_change').length;
+      if (farrowingCount) reminderDescriptions.push(`${farrowingCount} farrowing reminder${farrowingCount === 1 ? '' : 's'}`);
+      if (categoryChangeCount) reminderDescriptions.push(`${categoryChangeCount} category change reminder${categoryChangeCount === 1 ? '' : 's'}`);
+      day.setAttribute('aria-label', `${calendarDateFormatter.format(date)}${reminderDescriptions.length ? `, ${reminderDescriptions.join(', ')}` : ''}`);
       day.setAttribute('aria-selected', String(key === selectedDate));
       day.dataset.calendarDate = key;
-      day.innerHTML = `<span>${date.getDate()}</span>${dayEvents.length ? '<i class="calendar-event-dot" aria-hidden="true"></i>' : ''}`;
+      day.innerHTML = `<span>${date.getDate()}</span>${eventIndicators ? `<span class="calendar-event-indicators" aria-hidden="true">${eventIndicators}</span>` : ''}`;
       grid.appendChild(day);
     }
     if (direction) {
@@ -568,8 +734,17 @@ document.querySelectorAll('[data-calendar]').forEach((calendar) => {
     selectedDateLabel.textContent = calendarDateFormatter.format(selectedDateObject);
     const selectedEvents = eventsByDate.get(selectedDate) || [];
     eventsList.innerHTML = selectedEvents.length
-      ? selectedEvents.map((event) => `<a class="calendar-event-item" href="${escapeCalendarText(event.edit_href)}"><i data-lucide="heart-pulse" aria-hidden="true"></i><span><strong>Farrowing reminder</strong><small>Sow ${escapeCalendarText(event.tag_number)} · Expected ${escapeCalendarText(calendarDateFormatter.format(calendarDateFromKey(event.expected_farrowing_date)))}</small></span></a>`).join('')
-      : '<p class="calendar-empty">No farrowing reminders for this day.</p>';
+      ? selectedEvents.map((event) => {
+        const isCategoryChange = event.event_type === 'category_change';
+        const reminderTitle = isCategoryChange ? 'Category change due' : 'Farrowing reminder';
+        const subject = isCategoryChange ? 'Piglet' : 'Sow';
+        const dateLabel = calendarDateFormatter.format(calendarDateFromKey(event.event_date));
+        const icon = isCategoryChange ? 'piggy-bank' : 'heart-pulse';
+        const eventClass = isCategoryChange ? ' calendar-event-item--category-change' : '';
+        const datePrefix = isCategoryChange ? 'Due' : 'Expected';
+        return `<a class="calendar-event-item${eventClass}" href="${escapeCalendarText(event.edit_href)}"><i data-lucide="${icon}" aria-hidden="true"></i><span><strong>${reminderTitle}</strong><small>${subject} ${escapeCalendarText(event.tag_number)} · ${datePrefix} ${escapeCalendarText(dateLabel)}</small></span></a>`;
+      }).join('')
+      : '<p class="calendar-empty">No farm reminders for this day.</p>';
     if (window.lucide) window.lucide.createIcons();
   };
 
@@ -736,6 +911,7 @@ function bindPigFilter() {
       }
       replacement.style.minHeight = `${currentResults.offsetHeight}px`;
       currentResults.replaceWith(replacement);
+      updateTablePagination();
       replacement.classList.add('is-entering');
       window.requestAnimationFrame(() => replacement.classList.remove('is-entering'));
       window.history.replaceState({}, '', url.toString());
@@ -812,6 +988,7 @@ function bindAjaxFilters() {
           replacement.style.minHeight = `${target.offsetHeight}px`;
           replacement.classList.add('is-entering');
           target.replaceWith(replacement);
+          updateTablePagination();
           window.requestAnimationFrame(() => replacement.classList.remove('is-entering'));
           window.history.replaceState({}, '', url.toString());
           bindAjaxFilters();

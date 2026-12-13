@@ -371,29 +371,47 @@ require __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 <div class="row g-3">
     <div class="col-xl-8">
-        <div class="card mb-3">
+        <div class="card mb-3" data-table-pagination data-table-page="0" data-table-page-size="10">
             <h3 class="section-title" id="recent-readings-title">Recent sensor readings</h3>
             <div class="section-note mb-3" id="recent-readings-note">Latest <?= count($recentReadings) ?> of 30 entries from sensor_logs</div>
-            <div class="table-responsive monitoring-table-scroll" tabindex="0" role="region" aria-labelledby="recent-readings-title">
+            <div class="table-responsive monitoring-table-scroll" id="monitoring-readings-table" data-table-page-list tabindex="0" role="region" aria-labelledby="recent-readings-title">
                 <table class="table"><thead><tr><th scope="col">Recorded at</th><th scope="col">Device</th><th scope="col">Temperature</th><th scope="col">Humidity</th><th scope="col">Status</th></tr></thead><tbody id="monitoring-readings-body">
                     <?php foreach ($recentReadings as $reading): $temperatureHigh = (float) $reading['temperature'] > (float) $profile['heat_threshold']; $humidityHigh = (float) $reading['humidity'] > 80; ?>
-                        <tr><td><?= e($reading['recorded_at']) ?></td><td><?= e($reading['device_id']) ?></td><td><?= e($reading['temperature']) ?>°C</td><td><?= e($reading['humidity']) ?>%</td><td><span class="chip <?= $temperatureHigh || $humidityHigh ? 'chip-danger' : 'chip-success' ?>"><?= $temperatureHigh && $humidityHigh ? 'High temperature + humidity' : ($temperatureHigh ? 'High temperature' : ($humidityHigh ? 'High humidity' : 'Safe')) ?></span></td></tr>
+                        <tr data-table-page-item><td><?= e($reading['recorded_at']) ?></td><td><?= e($reading['device_id']) ?></td><td><?= e($reading['temperature']) ?>°C</td><td><?= e($reading['humidity']) ?>%</td><td><span class="chip <?= $temperatureHigh || $humidityHigh ? 'chip-danger' : 'chip-success' ?>"><?= $temperatureHigh && $humidityHigh ? 'High temperature + humidity' : ($temperatureHigh ? 'High temperature' : ($humidityHigh ? 'High humidity' : 'Safe')) ?></span></td></tr>
                     <?php endforeach; ?>
                     <?php if (!$readings): ?><tr><td colspan="5" class="text-center text-muted py-5">No sensor readings yet.</td></tr><?php endif; ?>
                 </tbody></table>
             </div>
+            <nav class="table-pagination" aria-label="Recent sensor reading pages" data-table-page-controls hidden>
+                <button class="btn btn-sm btn-outline-secondary table-page-button" type="button" data-table-page-step="-1" aria-controls="monitoring-readings-table" aria-label="Previous readings" disabled>
+                    <i data-lucide="chevron-left" aria-hidden="true"></i><span>Previous</span>
+                </button>
+                <span class="table-pagination-status" data-table-page-status aria-live="polite" aria-atomic="true"></span>
+                <button class="btn btn-sm btn-outline-secondary table-page-button" type="button" data-table-page-step="1" aria-controls="monitoring-readings-table" aria-label="Next readings">
+                    <span>Next</span><i data-lucide="chevron-right" aria-hidden="true"></i>
+                </button>
+            </nav>
         </div>
-        <div class="card">
+        <div class="card" data-table-pagination data-table-page="0" data-table-page-size="10">
             <h3 class="section-title" id="high-readings-title">High sensor readings</h3>
             <div class="section-note mb-3" id="high-readings-note"><span id="high-readings-count">Latest <?= count($highReadings) ?> of 30 readings exceeding the </span><span id="high-readings-threshold"><?= e($profile['heat_threshold']) ?></span>°C temperature threshold or 80% humidity threshold.</div>
-            <div class="table-responsive monitoring-table-scroll" tabindex="0" role="region" aria-labelledby="high-readings-title">
+            <div class="table-responsive monitoring-table-scroll" id="monitoring-high-readings-table" data-table-page-list tabindex="0" role="region" aria-labelledby="high-readings-title">
                 <table class="table"><thead><tr><th scope="col">Recorded at</th><th scope="col">Device</th><th scope="col">Temperature</th><th scope="col">Humidity</th><th scope="col">High reading</th></tr></thead><tbody id="monitoring-high-readings-body">
                     <?php foreach ($highReadings as $reading): $temperatureHigh = (float) $reading['temperature'] > (float) $profile['heat_threshold']; $humidityHigh = (float) $reading['humidity'] > 80; ?>
-                        <tr><td><?= e($reading['recorded_at']) ?></td><td><?= e($reading['device_id']) ?></td><td><?= e($reading['temperature']) ?>°C</td><td><?= e($reading['humidity']) ?>%</td><td><span class="chip chip-danger"><?= $temperatureHigh && $humidityHigh ? 'Temperature + humidity' : ($temperatureHigh ? 'Temperature' : 'Humidity') ?></span></td></tr>
+                        <tr data-table-page-item><td><?= e($reading['recorded_at']) ?></td><td><?= e($reading['device_id']) ?></td><td><?= e($reading['temperature']) ?>°C</td><td><?= e($reading['humidity']) ?>%</td><td><span class="chip chip-danger"><?= $temperatureHigh && $humidityHigh ? 'Temperature + humidity' : ($temperatureHigh ? 'Temperature' : 'Humidity') ?></span></td></tr>
                     <?php endforeach; ?>
                     <?php if (!$highReadings): ?><tr><td colspan="5" class="text-center text-muted py-5">No high sensor readings recorded.</td></tr><?php endif; ?>
                 </tbody></table>
             </div>
+            <nav class="table-pagination" aria-label="High sensor reading pages" data-table-page-controls hidden>
+                <button class="btn btn-sm btn-outline-secondary table-page-button" type="button" data-table-page-step="-1" aria-controls="monitoring-high-readings-table" aria-label="Previous high readings" disabled>
+                    <i data-lucide="chevron-left" aria-hidden="true"></i><span>Previous</span>
+                </button>
+                <span class="table-pagination-status" data-table-page-status aria-live="polite" aria-atomic="true"></span>
+                <button class="btn btn-sm btn-outline-secondary table-page-button" type="button" data-table-page-step="1" aria-controls="monitoring-high-readings-table" aria-label="Next high readings">
+                    <span>Next</span><i data-lucide="chevron-right" aria-hidden="true"></i>
+                </button>
+            </nav>
         </div>
     </div>
     <div class="col-xl-4"><div class="card"><h3 class="section-title">Integration notes</h3><p class="section-note">POST readings to <code>/api/sensor-data.php</code> with the <code>X-Device-Token</code> header. Dashboard polling is read-only and does not expose the device token. Pair and unpair the device in Admin Settings. Online status is inferred from recent reports, not a direct network ping.</p></div></div>
@@ -441,6 +459,7 @@ let periodReadingCounts = <?= json_encode($periodReadingCounts) ?>;
 const periodChartOptions = (unit, max) => ({
     responsive: true,
     maintainAspectRatio: false,
+    animation: { duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 360 },
     interaction: { intersect: false, mode: 'index' },
     plugins: {
         legend: { display: false },
@@ -505,8 +524,13 @@ if (trendForm) {
         temperaturePeriodChart.data.datasets[0].data = data.temperatures;
         humidityPeriodChart.data.labels = data.labels;
         humidityPeriodChart.data.datasets[0].data = data.humidities;
-        temperaturePeriodChart.update('none');
-        humidityPeriodChart.update('none');
+        if (announceStatus) {
+            temperaturePeriodChart.update();
+            humidityPeriodChart.update();
+        } else {
+            temperaturePeriodChart.update('none');
+            humidityPeriodChart.update('none');
+        }
         trendSummary.textContent = data.summary;
         document.getElementById('temperature-period-label').textContent = data.period_label;
         document.getElementById('humidity-period-label').textContent = data.period_label;
@@ -658,6 +682,7 @@ if (monitoringRefreshButton) {
                 ? 'High temperature + humidity'
                 : (temperatureHigh ? 'High temperature' : (humidityHigh ? 'High humidity' : 'Safe'));
             const row = document.createElement('tr');
+            row.dataset.tablePageItem = '';
             row.append(
                 createCell(reading.recorded_at),
                 createCell(reading.device_id),
@@ -684,6 +709,7 @@ if (monitoringRefreshButton) {
             const temperatureHigh = Number(reading.temperature) > heatThreshold;
             const humidityHigh = Number(reading.humidity) > 80;
             const row = document.createElement('tr');
+            row.dataset.tablePageItem = '';
             row.append(
                 createCell(reading.recorded_at),
                 createCell(reading.device_id),
@@ -736,6 +762,7 @@ if (monitoringRefreshButton) {
 
         renderRecentReadings(data.recent_readings, threshold);
         renderHighReadings(data.high_readings, threshold);
+        if (window.refreshTablePagination) window.refreshTablePagination();
 
         const history = data.readings.slice().reverse();
         chartLabels = history.map((reading) => reading.recorded_at);

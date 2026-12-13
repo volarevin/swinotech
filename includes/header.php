@@ -29,6 +29,8 @@ $currentSection = str_contains($currentPath, '/') ? strstr($currentPath, '/', tr
 $isDashboard = basename($currentPath) === 'dashboard.php';
 $headerNotifications = [];
 $headerNotificationCount = 0;
+$duePigletCount = 0;
+$dueSowCount = 0;
 $calendarEvents = [];
 $systemNotice = null;
 if (isset($pdo)) {
@@ -39,14 +41,32 @@ if (isset($pdo)) {
     $headerFarmProfile = dashboard_profile($pdo);
     $headerNotifications = notifications_unread($pdo, (int) $_SESSION['user_id'], $role, null);
     $headerNotificationCount = notifications_unread_count($pdo, (int) $_SESSION['user_id'], $role);
-    $calendarEvents = $pdo->query("SELECT s.sow_record_id, p.tag_number, s.expected_farrowing_date
+    $calendarEvents = $pdo->query("SELECT 'farrowing' AS event_type, s.sow_record_id AS event_id, p.tag_number, s.expected_farrowing_date AS event_date
         FROM sow_records s JOIN pigs p ON p.pig_id = s.pig_id
         WHERE s.status = 'pregnant' AND s.expected_farrowing_date IS NOT NULL
-        ORDER BY s.expected_farrowing_date, p.tag_number")->fetchAll();
+        UNION ALL
+        SELECT 'category_change' AS event_type, p.pig_id AS event_id, p.tag_number, DATE_ADD(p.birth_date, INTERVAL 60 DAY) AS event_date
+        FROM pigs p
+        WHERE p.category = 'piglet' AND p.status = 'active' AND p.birth_date IS NOT NULL
+        ORDER BY event_date, tag_number")->fetchAll();
     foreach ($calendarEvents as &$calendarEvent) {
-        $calendarEvent['edit_href'] = BASE_URL . '/sows/edit.php?id=' . (int) $calendarEvent['sow_record_id'];
+        $calendarEvent['edit_href'] = $calendarEvent['event_type'] === 'farrowing'
+            ? BASE_URL . '/sows/edit.php?id=' . (int) $calendarEvent['event_id']
+            : BASE_URL . '/pigs/index.php?' . http_build_query(['search' => $calendarEvent['tag_number']]);
     }
     unset($calendarEvent);
+    $duePigletCount = (int) $pdo->query(
+        "SELECT COUNT(*) FROM pigs
+         WHERE category = 'piglet'
+           AND status = 'active'
+           AND birth_date <= DATE_SUB(CURDATE(), INTERVAL 60 DAY)"
+    )->fetchColumn();
+    $dueSowCount = (int) $pdo->query(
+        "SELECT COUNT(*) FROM sow_records
+         WHERE status = 'pregnant'
+           AND expected_farrowing_date IS NOT NULL
+           AND expected_farrowing_date <= DATE_ADD(CURDATE(), INTERVAL 7 DAY)"
+    )->fetchColumn();
 
     $deviceSettings = $pdo->query('SELECT device_name, device_token FROM device_settings WHERE setting_id = 1')->fetch() ?: null;
     $pairedDeviceName = $deviceSettings && trim((string) $deviceSettings['device_token']) !== ''
@@ -136,9 +156,21 @@ if (isset($pdo)) {
         <div class="sidebar-label">Farm modules</div>
         <nav class="sidebar-nav" id="app-sidebar-nav">
             <?php foreach ($nav as $item): ?>
-                <?php $active = $item['section'] === 'dashboard' ? $isDashboard : $currentSection === $item['section']; ?>
-                <a class="<?= $active ? 'active' : '' ?>" href="<?= BASE_URL . '/' . $item['href'] ?>" <?= $active ? 'aria-current="page"' : '' ?>>
-                    <i class="nav-icon" data-lucide="<?= e($item['icon']) ?>" aria-hidden="true"></i><span><?= e($item['label']) ?></span>
+                <?php
+                $active = $item['section'] === 'dashboard' ? $isDashboard : $currentSection === $item['section'];
+                $inventoryBadge = $item['section'] === 'pigs' && $duePigletCount > 0;
+                $inventoryLabel = $inventoryBadge
+                    ? $item['label'] . ', ' . number_format($duePigletCount) . ' piglet' . ($duePigletCount === 1 ? '' : 's') . ' ready for category change'
+                    : null;
+                $sowDueBadge = $item['section'] === 'sows' && $dueSowCount > 0;
+                $sowDueLabel = $sowDueBadge
+                    ? $item['label'] . ', ' . number_format($dueSowCount) . ' sow' . ($dueSowCount === 1 ? '' : 's') . ' due soon or overdue'
+                    : null;
+                $navBadgeCount = $inventoryBadge ? $duePigletCount : ($sowDueBadge ? $dueSowCount : 0);
+                $navLabel = $inventoryLabel ?? $sowDueLabel;
+                ?>
+                <a class="<?= $active ? 'active' : '' ?>" href="<?= BASE_URL . '/' . $item['href'] ?>" <?= $active ? 'aria-current="page"' : '' ?><?= $navLabel !== null ? ' aria-label="' . e($navLabel) . '"' : '' ?>>
+                    <i class="nav-icon" data-lucide="<?= e($item['icon']) ?>" aria-hidden="true"></i><span><?= e($item['label']) ?></span><?php if ($navBadgeCount > 0): ?><span class="sidebar-nav-badge" aria-hidden="true"><?= number_format($navBadgeCount) ?></span><?php endif; ?>
                 </a>
             <?php endforeach; ?>
             <?php if ($role === 'admin'): ?>

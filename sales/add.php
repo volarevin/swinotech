@@ -107,7 +107,7 @@ require __DIR__ . '/../includes/header.php';
                 <button type="button" class="btn btn-light remove-line" aria-label="Remove pig">Remove</button>
             </div>
         </div>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="add-line">+ Add pig</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm my-3" id="add-line">+ Add pig</button>
         <div class="form-actions"><button class="btn btn-primary primary-action" type="submit">Record sale</button></div>
     </section>
 </form>

@@ -109,13 +109,14 @@ try {
 
     if ($status === 'farrowed') {
         $insertPiglet = $pdo->prepare(
-            "INSERT INTO pigs (tag_number, category, weight, pen_number, status)
-             VALUES (:tag, 'piglet', :weight, :pen, 'active')"
+            "INSERT INTO pigs (tag_number, tag_sequence, category, weight, pen_number, status, birth_date)
+             VALUES (:tag, :tag_sequence, 'piglet', :weight, :pen, 'active', CURDATE())"
         );
         foreach ($pigletDetails as $piglet) {
-            $tag = 'P-' . str_pad((string) next_pig_number($pdo, 'P'), 3, '0', STR_PAD_LEFT);
+            $tagSequence = reserve_pig_number($pdo);
             $insertPiglet->execute([
-                'tag' => $tag,
+                'tag' => pig_tag($tagSequence, 'piglet'),
+                'tag_sequence' => $tagSequence,
                 'weight' => $piglet['weight'],
                 'pen' => $piglet['pen'],
             ]);
@@ -168,6 +169,16 @@ try {
     }
     error_log('Unable to save farrowing outcome: ' . $exception->getMessage());
     flash('error', 'Unable to save the farrowing outcome and piglet records. No changes were saved.');
+    redirect('sows/edit.php?id=' . $id);
+} catch (RuntimeException $exception) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    if ($status === 'farrowed') {
+        $rememberPigletRows();
+    }
+    error_log('Unable to reserve piglet tag numbers: ' . $exception->getMessage());
+    flash('error', 'Unable to assign piglet tag numbers. No changes were saved.');
     redirect('sows/edit.php?id=' . $id);
 }
 

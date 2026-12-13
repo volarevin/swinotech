@@ -37,8 +37,8 @@ try {
 $reports = [
     'herd' => [
         'filename' => 'herd-inventory',
-        'headers' => ['Tag number', 'Category', 'Weight (kg)', 'Pen', 'Status', 'Date added'],
-        'query' => "SELECT tag_number, category, weight, COALESCE(pen_number, ''), status, date_added FROM pigs",
+        'headers' => ['Tag number', 'Category', 'Weight (kg)', 'Pen', 'Status', 'Date of birth', 'Date added'],
+        'query' => "SELECT tag_number, category, weight, COALESCE(pen_number, ''), status, birth_date, date_added FROM pigs",
         'date_column' => 'date_added',
         'order' => ' ORDER BY category, tag_number',
     ],

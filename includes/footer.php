@@ -42,7 +42,22 @@
                 <section class="calendar-day-details" aria-live="polite"><div class="calendar-day-heading"><i data-lucide="calendar-check-2" aria-hidden="true"></i><strong data-calendar-selected-date></strong></div><div data-calendar-events-list></div></section>
             </div>
         </div>
-        <?php foreach ($nav as $item): ?><?php $active = $item['section'] === 'dashboard' ? $isDashboard : $currentSection === $item['section']; ?><a href="<?= BASE_URL . '/' . $item['href'] ?>" class="mobile-nav-link<?= $active ? ' active' : '' ?>" <?= $active ? 'aria-current="page"' : '' ?>><i data-lucide="<?= e($item['icon']) ?>" aria-hidden="true"></i><?= e($item['label']) ?></a><?php endforeach; ?>
+        <?php foreach ($nav as $item): ?>
+            <?php
+            $active = $item['section'] === 'dashboard' ? $isDashboard : $currentSection === $item['section'];
+            $inventoryBadge = $item['section'] === 'pigs' && $duePigletCount > 0;
+            $inventoryLabel = $inventoryBadge
+                ? $item['label'] . ', ' . number_format($duePigletCount) . ' piglet' . ($duePigletCount === 1 ? '' : 's') . ' ready for category change'
+                : null;
+            $sowDueBadge = $item['section'] === 'sows' && $dueSowCount > 0;
+            $sowDueLabel = $sowDueBadge
+                ? $item['label'] . ', ' . number_format($dueSowCount) . ' sow' . ($dueSowCount === 1 ? '' : 's') . ' due soon or overdue'
+                : null;
+            $navBadgeCount = $inventoryBadge ? $duePigletCount : ($sowDueBadge ? $dueSowCount : 0);
+            $navLabel = $inventoryLabel ?? $sowDueLabel;
+            ?>
+            <a href="<?= BASE_URL . '/' . $item['href'] ?>" class="mobile-nav-link<?= $active ? ' active' : '' ?>" <?= $active ? 'aria-current="page"' : '' ?><?= $navLabel !== null ? ' aria-label="' . e($navLabel) . '"' : '' ?>><i data-lucide="<?= e($item['icon']) ?>" aria-hidden="true"></i><span><?= e($item['label']) ?></span><?php if ($navBadgeCount > 0): ?><span class="sidebar-nav-badge" aria-hidden="true"><?= number_format($navBadgeCount) ?></span><?php endif; ?></a>
+        <?php endforeach; ?>
         <?php if ($role === 'admin'): ?>
             <?php $usersActive = $currentSection === 'users'; ?><a href="<?= BASE_URL ?>/users/index.php" class="mobile-nav-link<?= $usersActive ? ' active' : '' ?>" <?= $usersActive ? 'aria-current="page"' : '' ?>><i data-lucide="users" aria-hidden="true"></i>Users</a>
             <?php $auditActive = $currentSection === 'audit'; ?><a href="<?= BASE_URL ?>/audit/index.php" class="mobile-nav-link<?= $auditActive ? ' active' : '' ?>" <?= $auditActive ? 'aria-current="page"' : '' ?>><i data-lucide="scroll-text" aria-hidden="true"></i>Audit Logs</a>

@@ -310,6 +310,7 @@ $totalWeight = (float) $pdo->query("SELECT COALESCE(SUM(weight), 0) FROM pigs WH
 $averageWeight = (float) $pdo->query("SELECT COALESCE(AVG(weight), 0) FROM pigs WHERE status = 'active'")->fetchColumn();
 $deadHerd = (int) $pdo->query("SELECT COUNT(*) FROM pigs WHERE status = 'dead'")->fetchColumn();
 $sales30 = $pdo->query("SELECT COUNT(*), COALESCE(SUM(total_amount), 0) FROM sales WHERE sale_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)")->fetch(PDO::FETCH_NUM);
+$overallSales = (float) $pdo->query('SELECT COALESCE(SUM(total_amount), 0) FROM sales')->fetchColumn();
 $breeding = $pdo->query("SELECT status, COUNT(*) total, COALESCE(SUM(piglets_born), 0) piglets FROM sow_records GROUP BY status ORDER BY FIELD(status, 'pregnant', 'farrowed', 'failed')")->fetchAll();
 $population = $pdo->query("SELECT category, COUNT(*) total FROM pigs WHERE status = 'active' GROUP BY category ORDER BY FIELD(category, 'sow', 'fattener', 'boar', 'piglet')")->fetchAll();
 $salesSummary = $pdo->query(
@@ -335,10 +336,11 @@ require __DIR__ . '/../includes/header.php';
         ['Active herd', $activeHerd, 'piggy-bank', 'metric-brand', $totalHerd . ' total records'],
         ['Live herd weight', number_format($totalWeight, 1) . ' kg', 'scale', 'metric-success', 'Average ' . number_format($averageWeight, 1) . ' kg per active pig'],
         ['Sales, last 30 days', '₱' . number_format((float) $sales30[1], 2), 'wallet', 'metric-warning', $sales30[0] . ' transactions'],
+        ['Overall sales', '₱' . number_format($overallSales, 2), 'circle-dollar-sign', 'metric-success', 'Across all recorded sales'],
         ['Total pigs sold', (int) $salesSummary['pigs_sold'], 'shopping-cart', 'metric-brand', 'Across all recorded sales'],
         ['Total weight sold', number_format((float) $salesSummary['weight_sold'], 2) . ' kg', 'package-check', 'metric-success', 'Across all recorded sales'],
     ] as $metric): ?>
-    <div class="col-sm-6 col-xl"><div class="card stat-card dashboard-stat h-100"><div class="stat-top"><span class="metric-icon <?= $metric[3] ?>"><i data-lucide="<?= $metric[2] ?>" aria-hidden="true"></i></span><span class="stat-label"><?= e($metric[0]) ?></span></div><div class="stat-value"><?= e($metric[1]) ?></div><div class="stat-note"><?= e($metric[4]) ?></div></div></div>
+    <div class="col-sm-6 col-xl-4"><div class="card stat-card dashboard-stat h-100"><div class="stat-top"><span class="metric-icon <?= $metric[3] ?>"><i data-lucide="<?= $metric[2] ?>" aria-hidden="true"></i></span><span class="stat-label"><?= e($metric[0]) ?></span></div><div class="stat-value"><?= e($metric[1]) ?></div><div class="stat-note"><?= e($metric[4]) ?></div></div></div>
     <?php endforeach; ?>
 </div>
 <div class="row g-3 mb-3">
