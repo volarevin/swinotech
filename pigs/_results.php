@@ -12,7 +12,7 @@ require_login(); ?>
                     <th>Status</th>
                     <th>Date of birth</th>
                     <th>Date added</th>
-                    <th></th>
+                    <th scope="col" class="text-center">Actions</th>
                 </tr>
             </thead>
             <tbody><?php foreach ($pigs as $pig): ?>
@@ -26,18 +26,47 @@ require_login(); ?>
                         </td>
                         <td><?= e($pig['birth_date'] ?: '—') ?></td>
                         <td><?= e($pig['date_added']) ?></td>
-                        <td class="text-end">
-                            <div class="table-actions pig-table-actions"><?php if ($pig['status'] !== 'sold'): ?><a class="btn btn-outline-secondary action-edit"
-                                    href="edit.php?id=<?= (int) $pig['pig_id'] ?>&amp;return_query=<?= e(rawurlencode($inventoryReturnQuery)) ?>"><i
-                                        data-lucide="pencil" aria-hidden="true"></i><span>Edit</span></a><?php endif; ?>
-                                <form method="post" action="delete.php"><input type="hidden" name="csrf_token"
-                                        value="<?= e(csrf_token()) ?>"><input type="hidden" name="pig_id"
-                                        value="<?= (int) $pig['pig_id'] ?>"><input type="hidden" name="return_query"
-                                        value="<?= e($inventoryReturnQuery) ?>"><button class="btn btn-danger action-delete"
-                                        type="submit"
-                                        data-confirm-dialog="Permanently delete <?= e($pig['tag_number']) ?>? This cannot be undone. Pigs linked to sales or sow records cannot be deleted."
-                                        data-confirm-action="Delete permanently"><i data-lucide="trash-2"
-                                            aria-hidden="true"></i><span>Delete</span></button></form>
+                        <td class="text-center">
+                            <?php
+                            $pigId = (int) $pig['pig_id'];
+                            $editDisabledReason = $pig['status'] === 'sold' ? 'Sold pigs cannot be edited.' : null;
+                            $deleteReasons = [];
+                            if ((int) ($pig['has_sale_records'] ?? 0) > 0) {
+                                $deleteReasons[] = 'sales';
+                            }
+                            if ((int) ($pig['has_sow_records'] ?? 0) > 0) {
+                                $deleteReasons[] = 'sow records';
+                            }
+                            $deleteDisabledReason = $deleteReasons
+                                ? 'Cannot delete this pig because it is linked to ' . implode(' and ', $deleteReasons) . '.'
+                                : null;
+                            ?>
+                            <div class="table-actions pig-table-actions">
+                                <?php if ($editDisabledReason !== null): ?>
+                                    <span class="pig-action-tooltip" title="<?= e($editDisabledReason) ?>">
+                                        <button class="btn btn-outline-secondary action-edit pig-action-disabled" type="button" aria-disabled="true" aria-describedby="pig-edit-reason-<?= $pigId ?>"><i data-lucide="pencil" aria-hidden="true"></i><span>Edit</span></button>
+                                    </span>
+                                    <span class="visually-hidden" id="pig-edit-reason-<?= $pigId ?>"><?= e($editDisabledReason) ?></span>
+                                <?php else: ?>
+                                    <a class="btn btn-outline-secondary action-edit"
+                                        href="edit.php?id=<?= $pigId ?>&amp;return_query=<?= e(rawurlencode($inventoryReturnQuery)) ?>"><i
+                                            data-lucide="pencil" aria-hidden="true"></i><span>Edit</span></a>
+                                <?php endif; ?>
+                                <?php if ($deleteDisabledReason !== null): ?>
+                                    <span class="pig-action-tooltip" title="<?= e($deleteDisabledReason) ?>">
+                                        <button class="btn btn-danger action-delete pig-action-disabled" type="button" aria-disabled="true" aria-describedby="pig-delete-reason-<?= $pigId ?>"><i data-lucide="trash-2" aria-hidden="true"></i><span>Delete</span></button>
+                                    </span>
+                                    <span class="visually-hidden" id="pig-delete-reason-<?= $pigId ?>"><?= e($deleteDisabledReason) ?></span>
+                                <?php else: ?>
+                                    <form method="post" action="delete.php"><input type="hidden" name="csrf_token"
+                                            value="<?= e(csrf_token()) ?>"><input type="hidden" name="pig_id"
+                                            value="<?= $pigId ?>"><input type="hidden" name="return_query"
+                                            value="<?= e($inventoryReturnQuery) ?>"><button class="btn btn-danger action-delete"
+                                            type="submit"
+                                            data-confirm-dialog="Permanently delete <?= e($pig['tag_number']) ?>? This cannot be undone. Pigs linked to sales or sow records cannot be deleted."
+                                            data-confirm-action="Delete permanently"><i data-lucide="trash-2"
+                                                aria-hidden="true"></i><span>Delete</span></button></form>
+                                <?php endif; ?>
                             </div>
                         </td>
                     </tr><?php endforeach; ?><?php if (!$pigs): ?>

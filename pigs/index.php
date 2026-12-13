@@ -38,7 +38,10 @@ $inventoryReturnQuery = http_build_query([
     'status' => $status,
     'sort' => $sort,
 ]);
-$sql = 'SELECT * FROM pigs WHERE 1=1'; $params = [];
+$sql = 'SELECT pigs.*,
+               EXISTS (SELECT 1 FROM sale_items WHERE sale_items.pig_id = pigs.pig_id) AS has_sale_records,
+               EXISTS (SELECT 1 FROM sow_records WHERE sow_records.pig_id = pigs.pig_id) AS has_sow_records
+        FROM pigs WHERE 1=1'; $params = [];
 if ($status !== 'all') {
     $sql .= ' AND status = :status'; $params['status'] = $status;
 }

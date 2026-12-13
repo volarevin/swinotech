@@ -235,8 +235,12 @@ body, .app-sidebar, .app-main, .topbar, .content, .card, .table-shell, .filter-b
 .table-actions { display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; width: 120px; min-height: 31px; }.pig-table-actions { width: 164px; gap: 8px; }.pig-table-actions .btn, .pig-action-placeholder { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 8px 12px; font-size: 12px; font-weight: 800; }.pig-table-actions .btn svg { width: 15px; height: 15px; }.pig-table-actions .action-edit, .pig-table-actions .action-dead, .pig-action-placeholder { flex: 0 0 78px; width: 78px; }
 .table-actions form { display: inline-flex; margin: 0; }
 .table-actions .btn { padding: 4px 6px; font-size: 10px; }
-.table-actions .action-edit { width: 52px; }
+.table-actions:not(.pig-table-actions) .action-edit { width: 52px; }
 .pig-table-actions .action-farrowed { flex: 0 0 78px; }
+.pig-table-actions > form { flex: 0 0 78px; }
+.pig-table-actions > form > .action-delete { width: 100%; }
+.pig-action-tooltip { flex: 0 0 78px; }
+.pig-action-disabled { width: 100%; opacity: .58; cursor: not-allowed; pointer-events: none; }
 .sow-status-chip { inline-size: 78px; justify-content: center; white-space: nowrap; }
 .report-icon-action { display: inline-grid !important; place-items: center; width: 34px; height: 34px; padding: 7px !important; }
 .report-icon-action svg { width: 16px; height: 16px; }
