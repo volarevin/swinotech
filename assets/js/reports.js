@@ -1,8 +1,8 @@
 (() => {
   const filters = [
-    { form: document.querySelector('#report-sales-trend-form'), trend: 'sales', card: '#report-sales-trend-results', status: '#report-sales-trend-status', periodParam: 'sales_period', yearParam: 'sales_year', monthParam: 'sales_month' },
-    { form: document.querySelector('#report-environment-form'), trend: 'environment', card: '#report-environment-results', status: '#report-environment-status', periodParam: 'environment_period', yearParam: 'environment_year', monthParam: 'environment_month' },
-    { form: document.querySelector('#report-sales-detail-form'), trend: 'sales-detail', card: '#report-sales-detail-results', status: '#report-sales-detail-status', periodParam: 'sales_detail_period', yearParam: 'sales_detail_year', monthParam: 'sales_detail_month' },
+    { form: document.querySelector('#report-sales-trend-form'), trend: 'sales', exportPrefix: 'sales_trend', card: '#report-sales-trend-results', status: '#report-sales-trend-status', periodParam: 'sales_period', yearParam: 'sales_year', monthParam: 'sales_month' },
+    { form: document.querySelector('#report-environment-form'), trend: 'environment', exportPrefix: 'environment', card: '#report-environment-results', status: '#report-environment-status', periodParam: 'environment_period', yearParam: 'environment_year', monthParam: 'environment_month' },
+    { form: document.querySelector('#report-sales-detail-form'), trend: 'sales-detail', exportPrefix: 'sales_detail', card: '#report-sales-detail-results', status: '#report-sales-detail-status', periodParam: 'sales_detail_period', yearParam: 'sales_detail_year', monthParam: 'sales_detail_month' },
   ];
   const salesChart = window.reportCharts && window.reportCharts.revenue;
   const environmentChart = window.reportCharts && window.reportCharts.environment;
@@ -65,6 +65,21 @@
       link.href = url.toString();
     });
   };
+
+  const updateAllReportsExportLink = () => {
+    const link = document.querySelector('[data-all-reports-export]');
+    if (!link) return;
+
+    const url = new URL(link.href);
+    filters.forEach((filter) => {
+      const bounds = getDateBounds(getState(filter));
+      url.searchParams.set(`${filter.exportPrefix}_from`, bounds.from);
+      url.searchParams.set(`${filter.exportPrefix}_to`, bounds.to);
+    });
+    link.href = url.toString();
+  };
+
+  updateAllReportsExportLink();
 
   const setBusy = (card, busy) => {
     card.setAttribute('aria-busy', String(busy));
@@ -158,6 +173,7 @@
     const state = getState(filter);
     if (!card || !status || !state.year || !state.month) return;
 
+    updateAllReportsExportLink();
     const previousController = controllers.get(filter.trend);
     if (previousController) previousController.abort();
     const controller = new AbortController();

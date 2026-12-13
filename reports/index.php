@@ -282,9 +282,20 @@ $environmentYearOptions[$environmentYear] = $environmentYear;
 krsort($salesYearOptions);
 krsort($environmentYearOptions);
 
-$reportExportUrl = static function (string $type, ?array $periodRange = null): string {
+$reportExportUrl = static function (string $type, ?array $periodRange = null, array $reportRanges = []): string {
     $parameters = ['type' => $type];
-    if (in_array($type, ['sales', 'environment'], true) && $periodRange !== null) {
+    if ($type === 'all') {
+        foreach (['sales_trend', 'sales_detail', 'environment'] as $rangeName) {
+            $range = $reportRanges[$rangeName] ?? null;
+            if ($range === null) {
+                continue;
+            }
+            $parameters[$rangeName . '_from'] = $range['from'];
+            $parameters[$rangeName . '_to'] = DateTimeImmutable::createFromFormat('!Y-m-d', $range['to_exclusive'])
+                ->modify('-1 day')
+                ->format('Y-m-d');
+        }
+    } elseif (in_array($type, ['sales', 'environment'], true) && $periodRange !== null) {
         $parameters['from'] = $periodRange['from'];
         $parameters['to'] = DateTimeImmutable::createFromFormat('!Y-m-d', $periodRange['to_exclusive'])
             ->modify('-1 day')
@@ -301,26 +312,33 @@ $deadHerd = (int) $pdo->query("SELECT COUNT(*) FROM pigs WHERE status = 'dead'")
 $sales30 = $pdo->query("SELECT COUNT(*), COALESCE(SUM(total_amount), 0) FROM sales WHERE sale_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)")->fetch(PDO::FETCH_NUM);
 $breeding = $pdo->query("SELECT status, COUNT(*) total, COALESCE(SUM(piglets_born), 0) piglets FROM sow_records GROUP BY status ORDER BY FIELD(status, 'pregnant', 'farrowed', 'failed')")->fetchAll();
 $population = $pdo->query("SELECT category, COUNT(*) total FROM pigs WHERE status = 'active' GROUP BY category ORDER BY FIELD(category, 'sow', 'fattener', 'boar', 'piglet')")->fetchAll();
-$dueSoon = (int) $pdo->query("SELECT COUNT(*) FROM sow_records WHERE status = 'pregnant' AND expected_farrowing_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY)")->fetchColumn();
+$salesSummary = $pdo->query(
+    'SELECT COUNT(*) AS pigs_sold, COALESCE(SUM(sold_weight), 0) AS weight_sold
+     FROM sale_items'
+)->fetch();
 $piglets = (int) $pdo->query("SELECT COALESCE(SUM(piglets_born), 0) FROM sow_records WHERE status = 'farrowed'")->fetchColumn();
 $populationLabels = array_map(static fn (array $row): string => ucfirst($row['category']), $population);
 $populationValues = array_map(static fn (array $row): int => (int) $row['total'], $population);
-$populationColors = array_map(static fn (array $row): string => match ($row['category']) {
-    'sow' => '#ad7147',
-    'fattener' => '#657b3b',
-    'boar' => '#b93030',
-    'piglet' => '#5b8d72',
-}, $population);
 $maxPeriodRevenue = max(1, ...array_column($salesDetailData['buckets'], 'revenue'));
 require __DIR__ . '/../includes/header.php';
 ?>
 <div class="page-heading">
     <div><p class="eyebrow">Farm intelligence</p><h2>Reports & analytics</h2><p>Make decisions from herd, breeding, sales, and barn-environment trends.</p></div>
-    <a class="btn btn-danger primary-action" href="<?= e($reportExportUrl('all')) ?>"><i data-lucide="archive" aria-hidden="true"></i> Export all reports</a>
+    <a class="btn btn-primary primary-action" href="<?= e($reportExportUrl('all', null, [
+        'sales_trend' => $salesTrendRange,
+        'sales_detail' => $salesDetailRange,
+        'environment' => $environmentRange,
+    ])) ?>" data-all-reports-export><i data-lucide="archive" aria-hidden="true"></i> Export all reports</a>
 </div>
 <div class="row g-3 mb-3">
-    <?php foreach ([['Active herd', $activeHerd, 'piggy-bank', 'metric-brand'], ['Live herd weight', number_format($totalWeight, 1) . ' kg', 'scale', 'metric-success'], ['Sales, last 30 days', '₱' . number_format((float) $sales30[1], 2), 'wallet', 'metric-warning'], ['Due within 7 days', $dueSoon, 'calendar-clock', 'metric-danger']] as $metric): ?>
-    <div class="col-sm-6 col-xl-3"><div class="card stat-card dashboard-stat"><div class="stat-top"><span class="metric-icon <?= $metric[3] ?>"><i data-lucide="<?= $metric[2] ?>" aria-hidden="true"></i></span><span class="stat-label"><?= e($metric[0]) ?></span></div><div class="stat-value"><?= e($metric[1]) ?></div><div class="stat-note"><?= $metric[0] === 'Active herd' ? $totalHerd . ' total records' : ($metric[0] === 'Live herd weight' ? 'Average ' . number_format($averageWeight, 1) . ' kg per active pig' : ($metric[0] === 'Sales, last 30 days' ? $sales30[0] . ' transactions' : 'Pregnant sows approaching farrowing')) ?></div></div></div>
+    <?php foreach ([
+        ['Active herd', $activeHerd, 'piggy-bank', 'metric-brand', $totalHerd . ' total records'],
+        ['Live herd weight', number_format($totalWeight, 1) . ' kg', 'scale', 'metric-success', 'Average ' . number_format($averageWeight, 1) . ' kg per active pig'],
+        ['Sales, last 30 days', '₱' . number_format((float) $sales30[1], 2), 'wallet', 'metric-warning', $sales30[0] . ' transactions'],
+        ['Total pigs sold', (int) $salesSummary['pigs_sold'], 'shopping-cart', 'metric-brand', 'Across all recorded sales'],
+        ['Total weight sold', number_format((float) $salesSummary['weight_sold'], 2) . ' kg', 'package-check', 'metric-success', 'Across all recorded sales'],
+    ] as $metric): ?>
+    <div class="col-sm-6 col-xl"><div class="card stat-card dashboard-stat h-100"><div class="stat-top"><span class="metric-icon <?= $metric[3] ?>"><i data-lucide="<?= $metric[2] ?>" aria-hidden="true"></i></span><span class="stat-label"><?= e($metric[0]) ?></span></div><div class="stat-value"><?= e($metric[1]) ?></div><div class="stat-note"><?= e($metric[4]) ?></div></div></div>
     <?php endforeach; ?>
 </div>
 <div class="row g-3 mb-3">
@@ -399,7 +417,7 @@ require __DIR__ . '/../includes/header.php';
             <?php foreach ($breeding as $row): ?>
                 <div class="report-progress-row">
                     <div><span><?= e(ucfirst($row['status'])) ?></span><strong><?= e($row['total']) ?></strong></div>
-                    <div class="population-track"><span class="population-fill <?= $row['status'] === 'pregnant' ? 'sow' : ($row['status'] === 'farrowed' ? 'fattener' : 'boar') ?>" style="width: <?= $breeding ? ((int) $row['total'] / max(1, array_sum(array_column($breeding, 'total'))) * 100) : 0 ?>%"></span></div>
+                    <div class="population-track"><span class="population-fill <?= $row['status'] === 'pregnant' ? 'status-pregnant' : ($row['status'] === 'farrowed' ? 'status-farrowed' : 'status-failed') ?>" style="width: <?= $breeding ? ((int) $row['total'] / max(1, array_sum(array_column($breeding, 'total'))) * 100) : 0 ?>%"></span></div>
                     <?php if ($row['status'] === 'farrowed'): ?><small><?= e($row['piglets']) ?> piglets recorded</small><?php endif; ?>
                 </div>
             <?php endforeach; ?>
@@ -464,13 +482,82 @@ require __DIR__ . '/../includes/header.php';
 </section>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
-const reportTheme = { grid: getComputedStyle(document.documentElement).getPropertyValue('--chart-grid').trim() || '#e9ebef', muted: getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#737982' };
 const labels = <?= json_encode(['population' => $populationLabels, 'sales' => $salesTrendData['labels'], 'environment' => $environmentData['labels']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-const values = <?= json_encode(['population' => $populationValues, 'populationColors' => $populationColors, 'revenue' => $salesTrendData['revenues'], 'temperature' => $environmentData['temperatures'], 'humidity' => $environmentData['humidities']]) ?>;
+const values = <?= json_encode(['population' => $populationValues, 'revenue' => $salesTrendData['revenues'], 'temperature' => $environmentData['temperatures'], 'humidity' => $environmentData['humidities']]) ?>;
+const readReportTheme = () => {
+    const styles = getComputedStyle(document.documentElement);
+    const token = (name) => styles.getPropertyValue(name).trim();
+    return {
+        grid: token('--chart-grid'),
+        muted: token('--muted'),
+        revenue: token('--chart-revenue'),
+        temperature: token('--chart-temperature'),
+        temperatureFill: token('--chart-temperature-fill'),
+        humidity: token('--chart-humidity'),
+        humidityFill: token('--chart-humidity-fill'),
+        population: {
+            sow: token('--chart-sow'),
+            fattener: token('--chart-fattener'),
+            boar: token('--chart-boar'),
+            piglet: token('--chart-piglet')
+        }
+    };
+};
+let reportTheme = readReportTheme();
+const populationColors = () => labels.population.map((label) => {
+    const color = reportTheme.population[label.toLowerCase()];
+    if (!color) throw new Error(`Missing chart color token for ${label}`);
+    return color;
+});
 const axis = { ticks: { color: reportTheme.muted }, grid: { color: reportTheme.grid } };
 window.reportCharts = {};
-window.reportCharts.revenue = new Chart(document.getElementById('revenue-chart'), { type: 'bar', data: { labels: labels.sales, datasets: [{ data: values.revenue, backgroundColor: '#b93030cc', borderRadius: 7 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `₱${Number(c.parsed.y).toLocaleString()}` } } }, scales: { x: { ...axis, grid: { display: false }, ticks: { color: reportTheme.muted, maxTicksLimit: <?= $salesTrendPeriod === 'yearly' ? 12 : 8 ?>, maxRotation: 0 } }, y: axis } } });
-new Chart(document.getElementById('population-chart'), { type: 'doughnut', data: { labels: labels.population, datasets: [{ data: values.population, backgroundColor: values.populationColors, borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '66%', plugins: { legend: { position: 'bottom', labels: { color: reportTheme.muted, usePointStyle: true, padding: 16 } } } } });
-window.reportCharts.environment = new Chart(document.getElementById('environment-chart'), { type: 'line', data: { labels: labels.environment, datasets: [{ label: 'Temperature °C', data: values.temperature, borderColor: '#c63a48', backgroundColor: '#c63a4826', fill: true, tension: .35, spanGaps: false, yAxisID: 'temperature' }, { label: 'Humidity %', data: values.humidity, borderColor: '#3276c4', backgroundColor: '#3276c426', fill: true, tension: .35, spanGaps: false, yAxisID: 'humidity' }] }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, scales: { x: { ...axis, grid: { display: false }, ticks: { color: reportTheme.muted, maxTicksLimit: <?= $environmentPeriod === 'yearly' ? 12 : 8 ?>, maxRotation: 0 } }, temperature: { ...axis, position: 'left', suggestedMin: 0, suggestedMax: 60 }, humidity: { ...axis, position: 'right', suggestedMin: 0, suggestedMax: 100, grid: { drawOnChartArea: false } } } } });
+window.reportCharts.revenue = new Chart(document.getElementById('revenue-chart'), { type: 'bar', data: { labels: labels.sales, datasets: [{ data: values.revenue, backgroundColor: reportTheme.revenue, borderRadius: 7 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `₱${Number(c.parsed.y).toLocaleString()}` } } }, scales: { x: { ...axis, grid: { display: false }, ticks: { color: reportTheme.muted, maxTicksLimit: <?= $salesTrendPeriod === 'yearly' ? 12 : 8 ?>, maxRotation: 0 } }, y: axis } } });
+window.reportCharts.population = new Chart(document.getElementById('population-chart'), {
+    type: 'doughnut',
+    data: { labels: labels.population, datasets: [{ data: values.population, backgroundColor: populationColors(), borderWidth: 0 }] },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '66%',
+        plugins: {
+            tooltip: { enabled: false },
+            legend: {
+                position: 'bottom',
+                labels: {
+                    color: reportTheme.muted,
+                    usePointStyle: true,
+                    padding: 16,
+                    generateLabels(chart) {
+                        const legendItems = Chart.overrides.doughnut.plugins.legend.labels.generateLabels(chart);
+                        return legendItems.map((item) => ({
+                            ...item,
+                            text: `${item.text} (${chart.data.datasets[0].data[item.index]})`,
+                        }));
+                    },
+                },
+            },
+        },
+    },
+});
+window.reportCharts.environment = new Chart(document.getElementById('environment-chart'), { type: 'line', data: { labels: labels.environment, datasets: [{ label: 'Temperature °C', data: values.temperature, borderColor: reportTheme.temperature, backgroundColor: reportTheme.temperatureFill, fill: true, tension: .35, spanGaps: false, yAxisID: 'temperature' }, { label: 'Humidity %', data: values.humidity, borderColor: reportTheme.humidity, backgroundColor: reportTheme.humidityFill, fill: true, tension: .35, spanGaps: false, yAxisID: 'humidity' }] }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, scales: { x: { ...axis, grid: { display: false }, ticks: { color: reportTheme.muted, maxTicksLimit: <?= $environmentPeriod === 'yearly' ? 12 : 8 ?>, maxRotation: 0 } }, temperature: { ...axis, position: 'left', suggestedMin: 0, suggestedMax: 60 }, humidity: { ...axis, position: 'right', suggestedMin: 0, suggestedMax: 100, grid: { drawOnChartArea: false } } } } });
+const refreshReportTheme = () => {
+    reportTheme = readReportTheme();
+    window.reportCharts.revenue.data.datasets[0].backgroundColor = reportTheme.revenue;
+    window.reportCharts.population.data.datasets[0].backgroundColor = populationColors();
+    window.reportCharts.population.options.plugins.legend.labels.color = reportTheme.muted;
+    const environment = window.reportCharts.environment;
+    environment.data.datasets[0].borderColor = reportTheme.temperature;
+    environment.data.datasets[0].backgroundColor = reportTheme.temperatureFill;
+    environment.data.datasets[1].borderColor = reportTheme.humidity;
+    environment.data.datasets[1].backgroundColor = reportTheme.humidityFill;
+    Object.values(window.reportCharts).forEach((chart) => {
+        Object.values(chart.options.scales || {}).forEach((scale) => {
+            if (scale.ticks) scale.ticks.color = reportTheme.muted;
+            if (scale.grid) scale.grid.color = reportTheme.grid;
+        });
+        chart.update('none');
+    });
+};
+window.addEventListener('swinotech:themechange', refreshReportTheme);
 </script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

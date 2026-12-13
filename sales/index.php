@@ -67,15 +67,23 @@ $statement = $pdo->prepare($sql);
 $statement->execute($params);
 $sales = $statement->fetchAll();
 $revenue = (float) $pdo->query("SELECT COALESCE(SUM(total_amount),0) FROM sales WHERE YEAR(sale_date)=YEAR(CURDATE()) AND MONTH(sale_date)=MONTH(CURDATE())")->fetchColumn();
+$salesSummary = $pdo->query(
+    'SELECT COUNT(*) AS pigs_sold, COALESCE(SUM(sold_weight), 0) AS weight_sold
+     FROM sale_items'
+)->fetch();
 if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest') {
     require __DIR__ . '/_results.php';
     exit;
 }
 require __DIR__.'/../includes/header.php';
 ?>
-<div class="page-heading"><div><p class="eyebrow">Transactions</p><h2>Sales</h2><p>Track peso revenue, buyers, and printable receipts.</p></div><?php if($role==='admin'): ?><a class="btn btn-danger primary-action" href="add.php">+ Create sale</a><?php endif; ?></div>
-<div class="row g-3 mb-3"><div class="col-md-4"><div class="card stat-card dashboard-stat"><div class="stat-top"><span class="metric-icon metric-success"><i data-lucide="banknote" aria-hidden="true"></i></span><span class="stat-label">Sales this month</span></div><div class="stat-value">₱<?=number_format($revenue,2)?></div><div class="stat-note">From completed transactions</div></div></div></div>
-<search>
+<div class="page-heading"><div><p class="eyebrow">Transactions</p><h2>Sales</h2><p>Track peso revenue, buyers, and printable receipts.</p></div><?php if($role==='admin'): ?><a class="btn btn-primary primary-action" href="add.php">+ Create sale</a><?php endif; ?></div>
+<div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="card stat-card dashboard-stat h-100"><div class="stat-top"><span class="metric-icon metric-success"><i data-lucide="banknote" aria-hidden="true"></i></span><span class="stat-label">Sales this month</span></div><div class="stat-value">₱<?= number_format($revenue, 2) ?></div><div class="stat-note">From completed transactions</div></div></div>
+    <div class="col-md-4"><div class="card stat-card dashboard-stat h-100"><div class="stat-top"><span class="metric-icon metric-brand"><i data-lucide="piggy-bank" aria-hidden="true"></i></span><span class="stat-label">Total pigs sold</span></div><div class="stat-value"><?= number_format((int) $salesSummary['pigs_sold']) ?></div><div class="stat-note">Across all recorded sales</div></div></div>
+    <div class="col-md-4"><div class="card stat-card dashboard-stat h-100"><div class="stat-top"><span class="metric-icon metric-olive"><i data-lucide="scale" aria-hidden="true"></i></span><span class="stat-label">Total weight sold</span></div><div class="stat-value"><?= number_format((float) $salesSummary['weight_sold'], 2) ?> kg</div><div class="stat-note">Across all recorded sales</div></div></div>
+</div>
+<search class="sales-search-region">
 <form class="filter-bar sales-filter-bar mb-3" method="get" action="index.php" data-ajax-filter data-results="#sales-results">
     <div class="sales-search"><label class="visually-hidden" for="sales-search">Search sales</label><input id="sales-search" class="form-control" type="search" name="search" value="<?= e($search) ?>" placeholder="Search buyer or sale ID" autocomplete="off"></div>
     <div class="sales-filter-controls">

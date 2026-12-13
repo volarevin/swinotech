@@ -105,6 +105,7 @@ if (isset($pdo)) {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
     <title><?= e($pageTitle) ?> · SwinoTech</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -125,7 +126,7 @@ if (isset($pdo)) {
     <aside class="app-sidebar">
         <div class="sidebar-head">
             <a class="brand" href="<?= BASE_URL ?>/dashboard.php">
-                <span class="brand-mark"><img src="<?= BASE_URL ?>/icons/logo.png" alt=""></span>
+                <span class="brand-mark"><img src="<?= BASE_URL ?>/icons/logo.png?v=<?= filemtime(__DIR__ . '/../icons/logo.png') ?>" alt=""></span>
                 <span><strong>Swino<span>Tech</span></strong><small>Piggery Management System</small></span>
             </a>
             <button class="sidebar-toggle icon-button" type="button" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="app-sidebar-nav" data-sidebar-toggle>

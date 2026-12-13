@@ -175,6 +175,7 @@ function updateThemeControls(theme) {
 
 function applyTheme(theme, persist = false) {
   document.documentElement.dataset.theme = theme;
+  window.dispatchEvent(new CustomEvent('swinotech:themechange', { detail: { theme } }));
   if (persist) {
     try { window.localStorage.setItem(themeKey, theme); } catch (error) { /* unavailable storage should not block the UI */ }
   }

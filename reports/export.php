@@ -15,6 +15,19 @@ try {
     $environmentMonthRange = ($type === 'environment' || $type === 'all')
         ? report_month_range($_GET['environment_month'] ?? '')
         : null;
+    $allDateRanges = [];
+    if ($type === 'all') {
+        foreach (['sales_trend', 'sales_detail', 'environment'] as $rangeName) {
+            $hasSpecificRange = array_key_exists($rangeName . '_from', $_GET)
+                || array_key_exists($rangeName . '_to', $_GET);
+            $allDateRanges[$rangeName] = $hasSpecificRange
+                ? report_date_range([
+                    'from' => $_GET[$rangeName . '_from'] ?? '',
+                    'to' => $_GET[$rangeName . '_to'] ?? '',
+                ])
+                : $dateRange;
+        }
+    }
 } catch (InvalidArgumentException $exception) {
     http_response_code(400);
     header('Content-Type: text/plain; charset=utf-8');
@@ -57,8 +70,7 @@ if ($type !== 'all' && !isset($reports[$type])) {
     exit('Unknown report type.');
 }
 
-$fetchReport = static function (array $report) use ($pdo, $dateRange, $environmentMonthRange): array {
-    $periodRange = $report['date_column'] === 'recorded_at' ? $environmentMonthRange : null;
+$fetchReport = static function (array $report, array $dateRange, ?array $periodRange = null) use ($pdo): array {
     $filters = report_filter_sql($report['date_column'], $dateRange, $periodRange);
     $statement = $pdo->prepare($report['query'] . $filters['sql'] . $report['order']);
     $statement->execute($filters['parameters']);
@@ -81,11 +93,24 @@ if ($type === 'all') {
         http_response_code(500);
         exit('Unable to create the combined report export.');
     }
-    foreach ($reports as $report) {
+    $allReportSections = [
+        ['report' => $reports['herd'], 'filename' => $reports['herd']['filename'], 'date_range' => $dateRange],
+        ['report' => $reports['sales'], 'filename' => 'sales-summary-revenue-trend', 'date_range' => $allDateRanges['sales_trend']],
+        ['report' => $reports['sales'], 'filename' => 'sales-summary-sales-detail', 'date_range' => $allDateRanges['sales_detail']],
+        ['report' => $reports['breeding'], 'filename' => $reports['breeding']['filename'], 'date_range' => $dateRange],
+        [
+            'report' => $reports['environment'],
+            'filename' => $reports['environment']['filename'],
+            'date_range' => $allDateRanges['environment'],
+            'period_range' => $environmentMonthRange,
+        ],
+    ];
+    foreach ($allReportSections as $section) {
+        $report = $section['report'];
         fputcsv($output, []);
-        fputcsv($output, [$report['filename']]);
+        fputcsv($output, [$section['filename']]);
         fputcsv($output, $report['headers']);
-        foreach ($fetchReport($report) as $row) {
+        foreach ($fetchReport($report, $section['date_range'], $section['period_range'] ?? null) as $row) {
             fputcsv($output, $escapeCsvRow($row));
         }
     }
@@ -94,7 +119,7 @@ if ($type === 'all') {
 }
 
 $report = $reports[$type];
-$rows = $fetchReport($report);
+$rows = $fetchReport($report, $dateRange, $environmentMonthRange);
 header('Content-Type: text/csv; charset=utf-8');
 header('Content-Disposition: attachment; filename="' . $report['filename'] . '-' . date('Y-m-d') . '.csv"');
 header('Cache-Control: no-store, no-cache, must-revalidate');

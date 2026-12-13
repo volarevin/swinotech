@@ -81,7 +81,7 @@ require __DIR__ . '/../includes/header.php';
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
         <input type="hidden" name="sow_record_id" value="<?= $id ?>">
         <div class="form-field"><label class="form-label">Mating date<input class="form-control" type="date" name="mating_date" value="<?= e($record['mating_date']) ?>" required></label></div>
-        <div class="form-actions"><button class="btn btn-danger primary-action" type="submit">Save changes</button></div>
+        <div class="form-actions"><button class="btn btn-primary primary-action" type="submit">Save changes</button></div>
     </form>
 </div>
 <?php if ($record['status'] === 'pregnant'): ?>

@@ -62,7 +62,7 @@ require __DIR__ . '/includes/header.php';
     </div>
     <?php if ($role === 'admin'): ?><div class="welcome-revenue welcome-revenue-<?= $revenueTrend ?>"><span class="metric-icon"><i data-lucide="<?= $revenueIcon ?>" aria-hidden="true"></i></span><strong><?= $revenueChange > 0 ? '+' : '' ?><?= number_format($revenueChange, 0) ?>%</strong><small>Revenue vs last month</small></div><?php endif; ?>
     <div class="welcome-actions">
-        <a class="btn btn-danger primary-action" href="<?= BASE_URL ?>/pigs/add.php"><i data-lucide="plus" aria-hidden="true"></i> Add pig</a>
+        <a class="btn btn-primary primary-action" href="<?= BASE_URL ?>/pigs/add.php"><i data-lucide="plus" aria-hidden="true"></i> Add pig</a>
         <a class="btn btn-outline-light primary-action" href="<?= BASE_URL ?>/sows/add.php"><i data-lucide="heart-handshake" aria-hidden="true"></i> Record mating</a>
         <?php if ($role === 'admin'): ?><a class="btn btn-outline-light primary-action" href="<?= BASE_URL ?>/sales/add.php"><i data-lucide="receipt-text" aria-hidden="true"></i> Create sale</a><?php endif; ?>
     </div>
@@ -77,7 +77,7 @@ require __DIR__ . '/includes/header.php';
 
 <div class="row g-3 mt-1">
     <div class="<?= $role === 'admin' ? 'col-xl-7' : 'col-xl-12' ?>"><div class="card h-100"><div class="d-flex justify-content-between align-items-start gap-2"><div><h3 class="section-title">Farrowing alerts</h3><div class="section-note">Upcoming and overdue sow records</div></div><a class="btn btn-sm chart-switch dashboard-pill-tracker" href="<?= BASE_URL ?>/sows/index.php">View tracker</a></div>
-        <div class="dashboard-list mt-3"><?php if (!$farrowing): ?><div class="empty-state">No pregnant sows require attention.</div><?php else: foreach ($farrowing as $sow): $late = strtotime($sow['expected_farrowing_date']) < strtotime('today'); ?><a class="dashboard-list-item" href="<?= BASE_URL ?>/sows/index.php"><span class="metric-icon <?= $late ? 'metric-danger' : 'metric-warning' ?>"><i data-lucide="<?= $late ? 'triangle-alert' : 'calendar-days' ?>" aria-hidden="true"></i></span><span><strong><?= e($sow['tag_number']) ?> <?= $late ? 'is overdue' : 'due ' . date('M d', strtotime($sow['expected_farrowing_date'])) ?></strong><small>Expected <?= date('M d, Y', strtotime($sow['expected_farrowing_date'])) ?></small></span><i data-lucide="chevron-right" aria-hidden="true"></i></a><?php endforeach; endif; ?></div>
+        <div class="dashboard-list mt-3"><?php if (!$farrowing): ?><div class="empty-state">No pregnant sows require attention.</div><?php else: foreach ($farrowing as $sow): $late = strtotime($sow['expected_farrowing_date']) < strtotime('today'); ?><a class="dashboard-list-item" href="<?= BASE_URL ?>/sows/index.php"><span class="metric-icon <?= $late ? 'metric-warning' : 'metric-blue' ?>"><i data-lucide="<?= $late ? 'triangle-alert' : 'calendar-days' ?>" aria-hidden="true"></i></span><span><strong><?= e($sow['tag_number']) ?> <?= $late ? 'is overdue' : 'due ' . date('M d', strtotime($sow['expected_farrowing_date'])) ?></strong><small>Expected <?= date('M d, Y', strtotime($sow['expected_farrowing_date'])) ?></small></span><i data-lucide="chevron-right" aria-hidden="true"></i></a><?php endforeach; endif; ?></div>
     </div></div>
     <?php if ($role === 'admin'): ?><div class="col-xl-5"><div class="card h-100"><div class="d-flex justify-content-between align-items-start gap-2"><div><h3 class="section-title">Recent sales</h3><div class="section-note">Latest recorded transactions</div></div><a class="btn btn-sm chart-switch dashboard-pill-sales" href="<?= BASE_URL ?>/sales/index.php">View sales</a></div>
         <div class="dashboard-list mt-3"><?php if (!$recentSales): ?><div class="empty-state">No sales recorded yet.</div><?php else: foreach ($recentSales as $sale): ?><a class="dashboard-list-item" href="<?= BASE_URL ?>/sales/index.php"><span class="metric-icon metric-success"><i data-lucide="receipt-text" aria-hidden="true"></i></span><span><strong>Sale #<?= e(sale_reference((int) $sale['sale_id'])) ?></strong><small><?= e($sale['buyer_name']) ?> · <?= date('M d, Y', strtotime($sale['sale_date'])) ?></small></span><strong class="ms-auto">₱<?= number_format((float) $sale['total_amount'], 0) ?></strong></a><?php endforeach; endif; ?></div>
@@ -91,7 +91,7 @@ require __DIR__ . '/includes/header.php';
             <div class="d-flex justify-content-between align-items-start gap-2">
                 <div><h3 class="section-title">Notifications</h3><div class="section-note mb-3"><span data-notification-count><?= $notificationCount ?></span> unread notifications</div></div>
                 <div class="notification-toolbar">
-                    <span class="chip chip-danger alert-count-pill" data-notification-count><?= $notificationCount ?></span>
+                    <span class="chip chip-brand alert-count-pill" data-notification-count><?= $notificationCount ?></span>
                     <form method="post" action="<?= BASE_URL ?>/notifications/read-all.php" data-notification-read-all-form<?= $notificationCount === 0 ? ' hidden' : '' ?>>
                         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                         <button class="btn btn-sm btn-outline-secondary notification-mark-all" type="submit">Mark all as read</button>

@@ -280,7 +280,7 @@ require __DIR__ . '/../includes/header.php';
                         <option value="seconds" <?= $readingIntervalUnit === 'seconds' ? 'selected' : '' ?>>Seconds</option>
                         <option value="minutes" <?= $readingIntervalUnit === 'minutes' ? 'selected' : '' ?>>Minutes</option>
                     </select>
-                    <button class="btn btn-danger monitoring-save-interval" type="submit">Save interval</button>
+                    <button class="btn btn-primary monitoring-save-interval" type="submit">Save interval</button>
                 </div>
                 <span class="visually-hidden" id="reading-interval-help">Choose 5 to 3,600 seconds or 1 to 60 minutes. This controls ESP32 reading reports, not page refresh. The device checks for changes every 15 seconds.</span>
             </form>
@@ -403,10 +403,37 @@ require __DIR__ . '/../includes/header.php';
 let chartLabels = <?= json_encode($chartLabels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 const temperatureData = <?= json_encode($temperatures) ?>;
 const humidityData = <?= json_encode($humidities) ?>;
-const chartColors = { grid: getComputedStyle(document.documentElement).getPropertyValue('--chart-grid').trim() || '#e9ebef', ink: getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#737982' };
+const readChartColors = () => {
+    const styles = getComputedStyle(document.documentElement);
+    const token = (name) => styles.getPropertyValue(name).trim();
+    return {
+        grid: token('--chart-grid'),
+        ink: token('--muted'),
+        temperature: token('--chart-temperature'),
+        temperatureFill: token('--chart-temperature-fill'),
+        humidity: token('--chart-humidity'),
+        humidityFill: token('--chart-humidity-fill')
+    };
+};
+let chartColors = readChartColors();
 const chartOptions = (label, min, max) => ({ responsive: true, maintainAspectRatio: false, interaction: { intersect: false, mode: 'index' }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: (items) => chartLabels[items[0].dataIndex] || '', label: (context) => `${label}: ${context.parsed.y}` } } }, scales: { x: { grid: { display: false }, ticks: { color: chartColors.ink, maxTicksLimit: 6, callback: (value) => (chartLabels[value] || '').slice(5, 16) } }, y: { min, max, grid: { color: chartColors.grid }, ticks: { color: chartColors.ink } } } });
-const temperatureHistoryChart = new Chart(document.getElementById('temperature-history'), { type: 'line', data: { labels: chartLabels, datasets: [{ data: temperatureData, borderColor: '#c63a48', backgroundColor: '#c63a4826', fill: true, tension: .35, pointRadius: 2, pointHoverRadius: 4 }] }, options: chartOptions('Temperature', 0, 60) });
-const humidityHistoryChart = new Chart(document.getElementById('humidity-history'), { type: 'line', data: { labels: chartLabels, datasets: [{ data: humidityData, borderColor: '#3276c4', backgroundColor: '#3276c426', fill: true, tension: .35, pointRadius: 2, pointHoverRadius: 4 }] }, options: chartOptions('Humidity', 0, 100) });
+const temperatureHistoryChart = new Chart(document.getElementById('temperature-history'), { type: 'line', data: { labels: chartLabels, datasets: [{ data: temperatureData, borderColor: chartColors.temperature, backgroundColor: chartColors.temperatureFill, fill: true, tension: .35, pointRadius: 2, pointHoverRadius: 4 }] }, options: chartOptions('Temperature', 0, 60) });
+const humidityHistoryChart = new Chart(document.getElementById('humidity-history'), { type: 'line', data: { labels: chartLabels, datasets: [{ data: humidityData, borderColor: chartColors.humidity, backgroundColor: chartColors.humidityFill, fill: true, tension: .35, pointRadius: 2, pointHoverRadius: 4 }] }, options: chartOptions('Humidity', 0, 100) });
+const monitoringCharts = [temperatureHistoryChart, humidityHistoryChart];
+const refreshMonitoringTheme = () => {
+    chartColors = readChartColors();
+    monitoringCharts.forEach((chart) => {
+        const metric = chart.canvas.id.startsWith('temperature') ? 'temperature' : 'humidity';
+        chart.data.datasets[0].borderColor = chartColors[metric];
+        chart.data.datasets[0].backgroundColor = chartColors[`${metric}Fill`];
+        Object.values(chart.options.scales || {}).forEach((scale) => {
+            if (scale.ticks) scale.ticks.color = chartColors.ink;
+            if (scale.grid) scale.grid.color = chartColors.grid;
+        });
+        chart.update('none');
+    });
+};
+window.addEventListener('swinotech:themechange', refreshMonitoringTheme);
 let refreshTrendCharts = null;
 <?php if ($isAdmin): ?>
 let periodChartLabels = <?= json_encode($periodTemperatureLabels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
@@ -429,8 +456,9 @@ const periodChartOptions = (unit, max) => ({
         y: { min: 0, max, grid: { color: chartColors.grid }, ticks: { color: chartColors.ink } }
     }
 });
-const temperaturePeriodChart = new Chart(document.getElementById('temperature-period'), { type: 'line', data: { labels: periodChartLabels, datasets: [{ data: <?= json_encode($periodTemperatureData) ?>, borderColor: '#c63a48', backgroundColor: '#c63a4826', fill: true, tension: .25, spanGaps: false, pointRadius: 3, pointHoverRadius: 5 }] }, options: periodChartOptions('°C', 60) });
-const humidityPeriodChart = new Chart(document.getElementById('humidity-period'), { type: 'line', data: { labels: periodChartLabels, datasets: [{ data: <?= json_encode($periodHumidityData) ?>, borderColor: '#3276c4', backgroundColor: '#3276c426', fill: true, tension: .25, spanGaps: false, pointRadius: 3, pointHoverRadius: 5 }] }, options: periodChartOptions('%', 100) });
+const temperaturePeriodChart = new Chart(document.getElementById('temperature-period'), { type: 'line', data: { labels: periodChartLabels, datasets: [{ data: <?= json_encode($periodTemperatureData) ?>, borderColor: chartColors.temperature, backgroundColor: chartColors.temperatureFill, fill: true, tension: .25, spanGaps: false, pointRadius: 3, pointHoverRadius: 5 }] }, options: periodChartOptions('°C', 60) });
+const humidityPeriodChart = new Chart(document.getElementById('humidity-period'), { type: 'line', data: { labels: periodChartLabels, datasets: [{ data: <?= json_encode($periodHumidityData) ?>, borderColor: chartColors.humidity, backgroundColor: chartColors.humidityFill, fill: true, tension: .25, spanGaps: false, pointRadius: 3, pointHoverRadius: 5 }] }, options: periodChartOptions('%', 100) });
+monitoringCharts.push(temperaturePeriodChart, humidityPeriodChart);
 
 const trendForm = document.getElementById('monitoring-trend-form');
 if (trendForm) {

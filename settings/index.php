@@ -178,7 +178,7 @@ require __DIR__ . '/../includes/header.php';
                 <div class="col-md-6"><label class="form-label">Location<input class="form-control" name="location" required value="<?= e($profile['location']) ?>"></label></div>
                 <div class="col-md-6"><label class="form-label">Heat threshold (°C)<input class="form-control" type="number" name="heat_threshold" min="0" max="100" step=".01" required value="<?= e($profile['heat_threshold']) ?>"></label></div>
                 <div class="col-md-6"><label class="form-label">Due soon (days)<input class="form-control" type="number" name="due_soon_days" min="1" max="30" step="1" required value="<?= e($profile['due_soon_days']) ?>"></label></div>
-                <div class="col-12 settings-actions"><button class="btn btn-danger primary-action">Save changes</button></div>
+                <div class="col-12 settings-actions"><button class="btn btn-primary primary-action">Save changes</button></div>
             </form>
         </div>
     </div>
@@ -194,7 +194,7 @@ require __DIR__ . '/../includes/header.php';
                     <div class="col-md-6"><label class="form-label">New password <span class="text-muted fw-normal">(optional)</span><input class="form-control" type="password" name="new_password" minlength="8" autocomplete="new-password"></label></div>
                     <div class="col-md-6"><label class="form-label">Confirm new password<input class="form-control" type="password" name="confirm_password" minlength="8" autocomplete="new-password"></label></div>
                     <div class="col-12"><div class="form-text">Leave the new password fields blank if you only want to change the username.</div></div>
-                    <div class="col-12 settings-actions"><button class="btn btn-danger primary-action">Update credentials</button></div>
+                    <div class="col-12 settings-actions"><button class="btn btn-primary primary-action">Update credentials</button></div>
                 </form>
             </div>
         </div>
@@ -228,7 +228,7 @@ require __DIR__ . '/../includes/header.php';
                 </form>
             <?php endif; ?>
             <div class="d-flex flex-wrap gap-2 mt-3">
-                <button class="btn btn-danger primary-action" type="submit" form="device-settings-form" name="action" value="device">Save device settings</button>
+                <button class="btn btn-primary primary-action" type="submit" form="device-settings-form" name="action" value="device">Save device settings</button>
                 <?php if ($devicePresence['paired']): ?>
                     <button class="btn btn-danger primary-action" type="submit" form="device-unpair-form" data-confirm-dialog="Unpair this device? It will no longer be able to submit readings.">Unpair device</button>
                 <?php endif; ?>

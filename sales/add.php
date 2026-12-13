@@ -74,14 +74,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 require __DIR__ . '/../includes/header.php';
 ?>
-<div class="page-heading"><div><p class="eyebrow"><a class="back-button" href="index.php" aria-label="Back to transactions" title="Back to transactions"><i data-lucide="arrow-left" aria-hidden="true"></i></a>Transactions</p><h2>Create sale</h2><p>Select one or more active pigs. Their recorded weight is used automatically; enter only the price per kilogram.</p></div></div>
+<div class="page-heading"><div><p class="eyebrow"><a class="back-button" href="index.php" aria-label="Back to transactions" title="Back to transactions"><i data-lucide="arrow-left" aria-hidden="true"></i></a>Sales operations</p><h2 id="create-sale-title">Create sale</h2><p>Select one or more active pigs. Their recorded weight is used automatically; enter only the price per kilogram.</p></div></div>
 <?php if ($error): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif; ?>
-<div class="card form-card"><form method="post" class="form-stack">
+<form method="post" class="form-stack" aria-labelledby="create-sale-title">
     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-    <div class="form-section"><h3 class="form-section-title">Sale details</h3><div class="form-field"><label class="form-label">Buyer name<input class="form-control" name="buyer_name" required value="<?= e($_POST['buyer_name'] ?? '') ?>"></label></div><div class="form-field"><label class="form-label">Sale date<input class="form-control" type="date" name="sale_date" value="<?= e($_POST['sale_date'] ?? date('Y-m-d')) ?>" required></label></div></div>
-    <div class="form-section"><h3 class="form-section-title">Pigs in this sale</h3><div id="sale-lines"><div class="sale-line"><div class="form-field"><label class="form-label">Pig</label><div class="filter-select compact-form-select pig-select" data-filter-select><input type="hidden" name="pig_id[]" value=""><button class="filter-select-toggle" type="button" aria-haspopup="listbox" aria-expanded="false" data-filter-select-toggle>Select pig<i data-lucide="chevron-down" aria-hidden="true"></i></button><div class="filter-select-menu" role="listbox" hidden><button type="button" role="option" aria-selected="true" data-filter-option="" data-weight="">Select pig</button><?php foreach ($pigs as $pig): ?><button type="button" role="option" aria-selected="false" data-filter-option="<?= (int) $pig['pig_id'] ?>" data-weight="<?= e($pig['weight']) ?>"><?= e($pig['tag_number']) ?> · <?= e(ucfirst($pig['category'])) ?> · <?= e($pig['weight']) ?> kg</button><?php endforeach; ?></div></div></div><div class="form-field"><label class="form-label">Recorded weight</label><div class="input-group"><input class="form-control recorded-weight" type="number" readonly placeholder="Recorded weight"><span class="input-group-text">kg</span></div></div><div class="form-field"><label class="form-label">Price per kg</label><div class="input-group"><span class="input-group-text">₱</span><input class="form-control" type="number" step=".01" min=".01" name="price_per_kg[]" placeholder="Price / kg" required></div></div><button type="button" class="btn btn-light remove-line" aria-label="Remove pig">Remove</button></div></div><button type="button" class="btn btn-outline-secondary btn-sm" id="add-line">+ Add pig</button></div>
-    <div class="form-actions"><button class="btn btn-danger primary-action" type="submit">Record sale</button></div>
-</form></div>
+    <section class="card form-card" aria-labelledby="sale-details-title">
+        <h3 class="section-title" id="sale-details-title">Sale details</h3>
+        <div class="form-stack">
+            <div class="form-field"><label class="form-label">Buyer name<input class="form-control" name="buyer_name" required value="<?= e($_POST['buyer_name'] ?? '') ?>"></label></div>
+            <div class="form-field"><label class="form-label">Sale date<input class="form-control" type="date" name="sale_date" value="<?= e($_POST['sale_date'] ?? date('Y-m-d')) ?>" required></label></div>
+        </div>
+    </section>
+    <section class="card form-card" aria-labelledby="sale-pigs-title">
+        <h3 class="section-title" id="sale-pigs-title">Pigs in this sale</h3>
+        <div id="sale-lines">
+            <div class="sale-line">
+                <div class="form-field">
+                    <label class="form-label">Pig</label>
+                    <div class="filter-select compact-form-select pig-select" data-filter-select>
+                        <input type="hidden" name="pig_id[]" value="">
+                        <button class="filter-select-toggle" type="button" aria-haspopup="listbox" aria-expanded="false" data-filter-select-toggle>Select pig<i data-lucide="chevron-down" aria-hidden="true"></i></button>
+                        <div class="filter-select-menu" role="listbox" hidden>
+                            <button type="button" role="option" aria-selected="true" data-filter-option="" data-weight="">Select pig</button>
+                            <?php foreach ($pigs as $pig): ?>
+                                <button type="button" role="option" aria-selected="false" data-filter-option="<?= (int) $pig['pig_id'] ?>" data-weight="<?= e($pig['weight']) ?>"><?= e($pig['tag_number']) ?> · <?= e(ucfirst($pig['category'])) ?> · <?= e($pig['weight']) ?> kg</button>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-field"><label class="form-label">Recorded weight</label><div class="input-group"><input class="form-control recorded-weight" type="number" readonly placeholder="Recorded weight"><span class="input-group-text">kg</span></div></div>
+                <div class="form-field"><label class="form-label">Price per kg</label><div class="input-group"><span class="input-group-text">₱</span><input class="form-control" type="number" step=".01" min=".01" name="price_per_kg[]" placeholder="Price / kg" required></div></div>
+                <button type="button" class="btn btn-light remove-line" aria-label="Remove pig">Remove</button>
+            </div>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="add-line">+ Add pig</button>
+        <div class="form-actions"><button class="btn btn-primary primary-action" type="submit">Record sale</button></div>
+    </section>
+</form>
 <script>
 (() => {
     const lines = document.getElementById('sale-lines');

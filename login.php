@@ -43,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
     <title>Sign in · SwinoTech</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -58,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <section class="login-brand" aria-label="SwinoTech introduction">
             <div>
                 <a class="brand" href="/SwinoTech/login.php">
-                    <span class="brand-mark"><img src="/SwinoTech/icons/logobig.jpg" alt=""></span>
+                    <span class="brand-mark"><img src="/SwinoTech/icons/logobig.jpg?v=<?= filemtime(__DIR__ . '/icons/logobig.jpg') ?>" alt=""></span>
                     <span><strong>Swino<span>Tech</span></strong><small>Piggery Management System</small></span>
                 </a>
                 <p class="login-eyebrow eyebrow mt-5 mb-2">Farm operations, at a glance</p>
@@ -90,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <input class="form-control form-control-lg" type="password" id="password" name="password"
                                autocomplete="current-password" enterkeyhint="done" required>
                     </div>
-                    <button class="btn btn-danger btn-lg w-100" type="submit">Sign in <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+                    <button class="btn btn-primary btn-lg w-100" type="submit">Sign in <i data-lucide="arrow-right" aria-hidden="true"></i></button>
                 </form>
                 <p class="section-note text-center mt-4 mb-0">SwinoTech farm operations portal</p>
             </div>

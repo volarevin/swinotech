@@ -49,6 +49,6 @@ require __DIR__ . '/../includes/header.php';
     <div class="form-field"><label class="form-label">Username<input class="form-control" name="username" value="<?= e($username) ?>" required autocomplete="username"></label></div>
     <div class="form-field"><label class="form-label">Password<input class="form-control" type="password" name="password" required autocomplete="new-password"></label></div>
     <div class="form-field"><label class="form-label">Confirm password<input class="form-control" type="password" name="confirm_password" required autocomplete="new-password"></label></div>
-    <div class="form-actions"><button class="btn btn-danger primary-action" type="submit">Create user</button></div>
+    <div class="form-actions"><button class="btn btn-primary primary-action" type="submit">Create user</button></div>
 </form></div>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

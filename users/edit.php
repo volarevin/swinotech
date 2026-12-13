@@ -69,6 +69,6 @@ require __DIR__ . '/../includes/header.php';
     <div class="form-field"><label class="form-label">Username<input class="form-control" name="username" value="<?= e($username) ?>" required autocomplete="username"></label></div>
     <div class="form-field"><label class="form-label">Role<select class="form-select" name="role"><option value="staff" <?= $role === 'staff' ? 'selected' : '' ?>>Staff</option><option value="admin" <?= $role === 'admin' ? 'selected' : '' ?>>Admin</option></select></label></div>
     <div class="form-field"><label class="form-label">New password <span class="text-muted fw-normal">(optional)</span><input class="form-control" type="password" name="password" placeholder="Leave blank to keep current" autocomplete="new-password"></label></div>
-    <div class="form-actions"><button class="btn btn-danger primary-action" type="submit">Save changes</button></div>
+    <div class="form-actions"><button class="btn btn-primary primary-action" type="submit">Save changes</button></div>
 </form></div>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
