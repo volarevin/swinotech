@@ -11,10 +11,10 @@
                 <td class="text-end">
                     <?php if ((int) $user['user_id'] !== (int) ($_SESSION['user_id'] ?? 0)): ?>
                         <a class="btn btn-sm btn-outline-secondary" href="edit.php?id=<?= (int) $user['user_id'] ?>"><i data-lucide="pencil" aria-hidden="true"></i>Edit</a>
-                        <form class="d-inline" method="post" action="delete.php" data-confirm="Delete this user?">
+                        <form class="d-inline" method="post" action="delete.php">
                             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                             <input type="hidden" name="user_id" value="<?= (int) $user['user_id'] ?>">
-                            <button class="btn btn-sm btn-delete" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</button>
+                            <button class="btn btn-sm btn-delete" type="submit" data-confirm-dialog="Delete <?= e($user['username']) ?>? This action cannot be undone." data-confirm-action="Delete user"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</button>
                         </form>
                     <?php else: ?><span class="text-muted small">Manage in Settings</span><?php endif; ?>
                 </td>

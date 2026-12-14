@@ -3,20 +3,20 @@ require_once __DIR__ . '/auth.php';
 require_login();
 $pageTitle = $pageTitle ?? 'SwinoTech';
 $flashMessage = take_flash();
-$role = $_SESSION['role'] ?? 'staff';
-$username = trim((string) ($_SESSION['username'] ?? 'User'));
-$usernameParts = preg_split('/[\s._-]+/', $username, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-$usernameInitials = count($usernameParts) > 1
-    ? strtoupper(substr($usernameParts[0], 0, 1) . substr($usernameParts[1], 0, 1))
-    : strtoupper(substr($username, 0, 2));
-$usernameInitials = $usernameInitials !== '' ? $usernameInitials : 'U';
+$headerRole = $_SESSION['role'] ?? 'staff';
+$headerUsername = trim((string) ($_SESSION['username'] ?? 'User'));
+$headerUsernameParts = preg_split('/[\s._-]+/', $headerUsername, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+$headerUsernameInitials = count($headerUsernameParts) > 1
+    ? strtoupper(substr($headerUsernameParts[0], 0, 1) . substr($headerUsernameParts[1], 0, 1))
+    : strtoupper(substr($headerUsername, 0, 2));
+$headerUsernameInitials = $headerUsernameInitials !== '' ? $headerUsernameInitials : 'U';
 $nav = [
     ['label' => 'Dashboard', 'href' => 'dashboard.php', 'icon' => 'layout-dashboard', 'section' => 'dashboard'],
     ['label' => 'Pig Inventory', 'href' => 'pigs/index.php', 'icon' => 'piggy-bank', 'section' => 'pigs'],
     ['label' => 'Sow Tracker', 'href' => 'sows/index.php', 'icon' => 'heart-pulse', 'section' => 'sows'],
     ['label' => 'Monitoring', 'href' => 'monitoring/index.php', 'icon' => 'activity', 'section' => 'monitoring'],
 ];
-if ($role === 'admin') {
+if ($headerRole === 'admin') {
     $nav[] = ['label' => 'Sales', 'href' => 'sales/index.php', 'icon' => 'receipt-text', 'section' => 'sales'];
     $nav[] = ['label' => 'Reports', 'href' => 'reports/index.php', 'icon' => 'chart-no-axes-combined', 'section' => 'reports'];
 }
@@ -39,8 +39,8 @@ if (isset($pdo)) {
     require_once __DIR__ . '/sensor-device-status.php';
     notifications_ensure_schema($pdo);
     $headerFarmProfile = dashboard_profile($pdo);
-    $headerNotifications = notifications_unread($pdo, (int) $_SESSION['user_id'], $role, null);
-    $headerNotificationCount = notifications_unread_count($pdo, (int) $_SESSION['user_id'], $role);
+    $headerNotifications = notifications_unread($pdo, (int) $_SESSION['user_id'], $headerRole, null);
+    $headerNotificationCount = notifications_unread_count($pdo, (int) $_SESSION['user_id'], $headerRole);
     $calendarEvents = $pdo->query("SELECT 'farrowing' AS event_type, s.sow_record_id AS event_id, p.tag_number, s.expected_farrowing_date AS event_date
         FROM sow_records s JOIN pigs p ON p.pig_id = s.pig_id
         WHERE s.status = 'pregnant' AND s.expected_farrowing_date IS NOT NULL
@@ -97,11 +97,11 @@ if (isset($pdo)) {
         'age_seconds' => $devicePresence['age_seconds'],
         'last_seen' => $devicePresence['last_seen'],
         'high_readings_count' => $highReadingsCount,
-        'can_pair' => $role === 'admin',
+        'can_pair' => $headerRole === 'admin',
         'endpoint' => BASE_URL . '/api/sensor-data.php',
     ];
     if (!$devicePresence['paired']) {
-        $noticeMessage = $role === 'admin'
+        $noticeMessage = $headerRole === 'admin'
             ? 'Sensor not paired.'
             : 'Sensor not paired · ask an administrator to pair it.';
     } elseif (!$devicePresence['online']) {
@@ -173,7 +173,7 @@ if (isset($pdo)) {
                     <i class="nav-icon" data-lucide="<?= e($item['icon']) ?>" aria-hidden="true"></i><span><?= e($item['label']) ?></span><?php if ($navBadgeCount > 0): ?><span class="sidebar-nav-badge" aria-hidden="true"><?= number_format($navBadgeCount) ?></span><?php endif; ?>
                 </a>
             <?php endforeach; ?>
-            <?php if ($role === 'admin'): ?>
+            <?php if ($headerRole === 'admin'): ?>
                 <?php $usersActive = $currentSection === 'users'; ?>
                 <a class="<?= $usersActive ? 'active' : '' ?>" href="<?= BASE_URL ?>/users/index.php" <?= $usersActive ? 'aria-current="page"' : '' ?>><i class="nav-icon" data-lucide="users" aria-hidden="true"></i><span>Users</span></a>
                 <?php $auditActive = $currentSection === 'audit'; ?>
@@ -218,20 +218,20 @@ if (isset($pdo)) {
             </div>
             <button class="theme-toggle icon-button" type="button" aria-label="Toggle dark mode" aria-pressed="false" data-theme-toggle><i data-lucide="moon" aria-hidden="true"></i><span class="visually-hidden" data-theme-label>Enable dark mode</span></button>
             <div class="account-control">
-                <button class="icon-button account-toggle" type="button" aria-label="Open account menu for <?= e($username) ?>" aria-expanded="false" aria-controls="account-menu" data-account-toggle>
-                    <span class="account-toggle-initials" aria-hidden="true"><?= e($usernameInitials) ?></span>
+                <button class="icon-button account-toggle" type="button" aria-label="Open account menu for <?= e($headerUsername) ?>" aria-expanded="false" aria-controls="account-menu" data-account-toggle>
+                    <span class="account-toggle-initials" aria-hidden="true"><?= e($headerUsernameInitials) ?></span>
                 </button>
                 <div class="account-dropdown" id="account-menu" data-account-menu hidden>
                     <div class="account-identity">
-                        <span class="account-avatar" aria-hidden="true"><?= e($usernameInitials) ?></span>
+                        <span class="account-avatar" aria-hidden="true"><?= e($headerUsernameInitials) ?></span>
                         <span class="account-identity-copy">
                             <small class="account-kicker">Signed in as</small>
-                            <strong><?= e($username) ?></strong>
-                            <span class="account-role"><?= e(ucfirst($role)) ?></span>
+                            <strong><?= e($headerUsername) ?></strong>
+                            <span class="account-role"><?= e(ucfirst($headerRole)) ?></span>
                         </span>
                     </div>
                     <nav class="account-menu-links" aria-label="Account options">
-                        <?php if ($role === 'admin'): ?>
+                        <?php if ($headerRole === 'admin'): ?>
                             <?php $settingsActive = $currentSection === 'settings'; ?>
                             <a class="account-menu-link<?= $settingsActive ? ' active' : '' ?>" href="<?= BASE_URL ?>/settings/index.php" <?= $settingsActive ? 'aria-current="page"' : '' ?>><i data-lucide="settings" aria-hidden="true"></i><span>Settings</span></a>
                         <?php endif; ?>
