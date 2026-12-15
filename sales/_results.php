@@ -1,6 +1,7 @@
 <?php require_once __DIR__ . '/../includes/auth.php';
 require_login(); ?>
-<div class="table-shell" id="sales-results" aria-busy="false" data-table-pagination data-table-page="0"><?php if ($dateRangeError !== null): ?>
+<div class="table-shell" id="sales-results" aria-busy="false" data-table-pagination data-table-page="0" data-overall-sales="<?= e(number_format($overallSales, 2, '.', '')) ?>" data-overall-sales-note="<?= e($overallSalesNote) ?>">
+    <?php if ($dateRangeError !== null): ?>
         <div class="alert alert-danger m-3" role="alert"><?= e($dateRangeError) ?></div><?php endif; ?>
     <div class="table-responsive" id="sales-results-table" data-table-page-list>
         <table class="table table-hover">

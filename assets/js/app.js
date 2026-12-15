@@ -1207,9 +1207,27 @@ function bindAjaxFilters() {
           const parsed = new DOMParser().parseFromString(html, 'text/html');
           const replacement = parsed.querySelector(targetSelector);
           if (!replacement) throw new Error('Filtered results were not returned.');
+          const summaryValueSelector = form.dataset.summaryValue;
+          const summaryNoteSelector = form.dataset.summaryNote;
+          const summaryValue = summaryValueSelector ? document.querySelector(summaryValueSelector) : null;
+          const summaryNote = summaryNoteSelector ? document.querySelector(summaryNoteSelector) : null;
+          const summaryAmount = Number(replacement.dataset.overallSales);
+          if (summaryValueSelector && (!summaryValue || !Number.isFinite(summaryAmount))) {
+            throw new Error('Filtered sales revenue was not returned.');
+          }
+          if (summaryNoteSelector && (!summaryNote || replacement.dataset.overallSalesNote === undefined)) {
+            throw new Error('Filtered sales date range was not returned.');
+          }
           replacement.style.minHeight = `${target.offsetHeight}px`;
           replacement.classList.add('is-entering');
           target.replaceWith(replacement);
+          if (summaryValue) {
+            summaryValue.textContent = `₱${new Intl.NumberFormat(undefined, {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }).format(summaryAmount)}`;
+          }
+          if (summaryNote) summaryNote.textContent = replacement.dataset.overallSalesNote;
           updateTablePagination();
           window.requestAnimationFrame(() => replacement.classList.remove('is-entering'));
           window.history.replaceState({}, '', url.toString());

@@ -2,8 +2,11 @@
   const filters = [
     { form: document.querySelector('#report-sales-trend-form'), trend: 'sales', exportPrefix: 'sales_trend', card: '#report-sales-trend-results', status: '#report-sales-trend-status', periodParam: 'sales_period', yearParam: 'sales_year', monthParam: 'sales_month' },
     { form: document.querySelector('#report-environment-form'), trend: 'environment', exportPrefix: 'environment', card: '#report-environment-results', status: '#report-environment-status', periodParam: 'environment_period', yearParam: 'environment_year', monthParam: 'environment_month' },
-    { form: document.querySelector('#report-sales-detail-form'), trend: 'sales-detail', exportPrefix: 'sales_detail', card: '#report-sales-detail-results', status: '#report-sales-detail-status', periodParam: 'sales_detail_period', yearParam: 'sales_detail_year', monthParam: 'sales_detail_month' },
+    { form: document.querySelector('#report-sales-detail-form'), trend: 'sales-detail', exportPrefix: 'sales_detail', card: '#report-sales-detail-results', status: '#report-sales-detail-status', fromParam: 'sales_detail_from', toParam: 'sales_detail_to' },
   ];
+  const printButton = document.querySelector('#report-print');
+  if (printButton) printButton.addEventListener('click', () => window.print());
+
   const salesChart = window.reportCharts && window.reportCharts.revenue;
   const environmentChart = window.reportCharts && window.reportCharts.environment;
   if (filters.some((filter) => !filter.form) || !salesChart || !environmentChart) return;
@@ -15,20 +18,34 @@
   });
   const formatCurrency = (amount) => `₱${currencyFormatter.format(Number(amount))}`;
 
-  const getState = (filter) => ({
-    period: filter.form.querySelector(`[name="${filter.periodParam}"]:checked`).value,
-    year: filter.form.querySelector(`[name="${filter.yearParam}"]`).value,
-    month: filter.form.querySelector(`[name="${filter.monthParam}"]`).value,
-  });
+  const getState = (filter) => filter.trend === 'sales-detail'
+    ? {
+      from: filter.form.querySelector(`[name="${filter.fromParam}"]`).value,
+      to: filter.form.querySelector(`[name="${filter.toParam}"]`).value,
+    }
+    : {
+      period: filter.form.querySelector(`[name="${filter.periodParam}"]:checked`).value,
+      year: filter.form.querySelector(`[name="${filter.yearParam}"]`).value,
+      month: filter.form.querySelector(`[name="${filter.monthParam}"]`).value,
+    };
+
+  const formatDate = (value) => value
+    ? new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+    : null;
 
   const updatePageUrl = () => {
     const url = new URL(window.location.href);
-    ['from', 'to', 'trend_data', 'period', 'year', 'month'].forEach((key) => url.searchParams.delete(key));
+    ['from', 'to', 'trend_data', 'period', 'year', 'month', 'sales_detail_period', 'sales_detail_year', 'sales_detail_month'].forEach((key) => url.searchParams.delete(key));
     filters.forEach((filter) => {
       const state = getState(filter);
-      url.searchParams.set(filter.periodParam, state.period);
-      url.searchParams.set(filter.yearParam, state.year);
-      url.searchParams.set(filter.monthParam, state.month);
+      if (filter.trend === 'sales-detail') {
+        url.searchParams.set(filter.fromParam, state.from);
+        url.searchParams.set(filter.toParam, state.to);
+      } else {
+        url.searchParams.set(filter.periodParam, state.period);
+        url.searchParams.set(filter.yearParam, state.year);
+        url.searchParams.set(filter.monthParam, state.month);
+      }
     });
     window.history.replaceState({}, '', url.toString());
   };
@@ -48,19 +65,31 @@
     };
   };
 
-  const getPeriodDescription = (state) => {
+  const getPeriodDescription = (filter, state) => {
+    if (filter.trend === 'sales-detail') {
+      const from = formatDate(state.from);
+      const to = formatDate(state.to);
+      return from && to ? `${from} – ${to}` : (from ? `From ${from}` : (to ? `Through ${to}` : 'all dates'));
+    }
     if (state.period === 'yearly') return state.year;
     const monthName = new Date(Number(state.year), Number(state.month) - 1, 1)
       .toLocaleString(undefined, { month: 'long' });
     return `${monthName} ${state.year}`;
   };
 
-  const updateExportLink = (selector, type, state) => {
+  const updateExportLink = (selector, type, state, filter) => {
     const url = new URL('export.php', window.location.href);
     url.searchParams.set('type', type);
-    const bounds = getDateBounds(state);
-    url.searchParams.set('from', bounds.from);
-    url.searchParams.set('to', bounds.to);
+    if (filter.trend === 'sales-detail') {
+      if (state.from) url.searchParams.set('from', state.from);
+      else url.searchParams.delete('from');
+      if (state.to) url.searchParams.set('to', state.to);
+      else url.searchParams.delete('to');
+    } else {
+      const bounds = getDateBounds(state);
+      url.searchParams.set('from', bounds.from);
+      url.searchParams.set('to', bounds.to);
+    }
     document.querySelectorAll(selector).forEach((link) => {
       link.href = url.toString();
     });
@@ -72,9 +101,17 @@
 
     const url = new URL(link.href);
     filters.forEach((filter) => {
-      const bounds = getDateBounds(getState(filter));
-      url.searchParams.set(`${filter.exportPrefix}_from`, bounds.from);
-      url.searchParams.set(`${filter.exportPrefix}_to`, bounds.to);
+      const state = getState(filter);
+      if (filter.trend === 'sales-detail') {
+        if (state.from) url.searchParams.set(`${filter.exportPrefix}_from`, state.from);
+        else url.searchParams.delete(`${filter.exportPrefix}_from`);
+        if (state.to) url.searchParams.set(`${filter.exportPrefix}_to`, state.to);
+        else url.searchParams.delete(`${filter.exportPrefix}_to`);
+      } else {
+        const bounds = getDateBounds(state);
+        url.searchParams.set(`${filter.exportPrefix}_from`, bounds.from);
+        url.searchParams.set(`${filter.exportPrefix}_to`, bounds.to);
+      }
     });
     link.href = url.toString();
   };
@@ -89,9 +126,14 @@
   const fetchTrend = async (trend, state, signal) => {
     const url = new URL('index.php', window.location.href);
     url.searchParams.set('trend_data', trend);
-    url.searchParams.set('period', state.period);
-    url.searchParams.set('year', state.year);
-    url.searchParams.set('month', state.month);
+    if (trend === 'sales-detail') {
+      if (state.from) url.searchParams.set('from', state.from);
+      if (state.to) url.searchParams.set('to', state.to);
+    } else {
+      url.searchParams.set('period', state.period);
+      url.searchParams.set('year', state.year);
+      url.searchParams.set('month', state.month);
+    }
     const response = await fetch(url, {
       headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
       signal,
@@ -171,7 +213,7 @@
     const card = document.querySelector(filter.card);
     const status = document.querySelector(filter.status);
     const state = getState(filter);
-    if (!card || !status || !state.year || !state.month) return;
+    if (!card || !status || (filter.trend !== 'sales-detail' && (!state.year || !state.month))) return;
 
     updateAllReportsExportLink();
     const previousController = controllers.get(filter.trend);
@@ -181,11 +223,11 @@
     updatePageUrl();
     setBusy(card, true);
     status.classList.remove('text-danger');
-    status.textContent = `Loading ${getPeriodDescription(state)}…`;
+    status.textContent = `Loading ${getPeriodDescription(filter, state)}…`;
 
-    if (filter.trend === 'sales') updateExportLink('[data-sales-trend-export]', 'sales', state);
-    if (filter.trend === 'environment') updateExportLink('[data-environment-export]', 'environment', state);
-    if (filter.trend === 'sales-detail') updateExportLink('[data-sales-detail-export]', 'sales', state);
+    if (filter.trend === 'sales') updateExportLink('[data-sales-trend-export]', 'sales', state, filter);
+    if (filter.trend === 'environment') updateExportLink('[data-environment-export]', 'environment', state, filter);
+    if (filter.trend === 'sales-detail') updateExportLink('[data-sales-detail-export]', 'sales', state, filter);
 
     try {
       const payload = await fetchTrend(filter.trend, state, controller.signal);
@@ -240,7 +282,7 @@
 
   filters.forEach((filter) => {
     filter.form.addEventListener('change', (event) => {
-      if (event.target.matches(`[name="${filter.periodParam}"]`)) {
+      if (filter.trend !== 'sales-detail' && event.target.matches(`[name="${filter.periodParam}"]`)) {
         filter.form.dataset.reportPeriod = event.target.value;
         const monthControl = filter.form.querySelector('[data-report-month-control]');
         const monthSelect = monthControl.querySelector('select');
@@ -255,4 +297,15 @@
       updateFilter(filter);
     });
   });
+
+  const clearSalesDetailDates = document.querySelector('#report-sales-detail-clear');
+  if (clearSalesDetailDates) {
+    clearSalesDetailDates.addEventListener('click', (event) => {
+      event.preventDefault();
+      const salesDetail = filters.find((filter) => filter.trend === 'sales-detail');
+      salesDetail.form.querySelector(`[name="${salesDetail.fromParam}"]`).value = '';
+      salesDetail.form.querySelector(`[name="${salesDetail.toParam}"]`).value = '';
+      updateFilter(salesDetail);
+    });
+  }
 })();

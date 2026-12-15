@@ -67,7 +67,35 @@ $statement = $pdo->prepare($sql);
 $statement->execute($params);
 $sales = $statement->fetchAll();
 $revenue = (float) $pdo->query("SELECT COALESCE(SUM(total_amount),0) FROM sales WHERE YEAR(sale_date)=YEAR(CURDATE()) AND MONTH(sale_date)=MONTH(CURDATE())")->fetchColumn();
-$overallSales = (float) $pdo->query('SELECT COALESCE(SUM(total_amount), 0) FROM sales')->fetchColumn();
+$overallSales = 0.0;
+$overallSalesNote = 'Across all recorded sales';
+if ($dateRangeError !== null) {
+    $overallSalesNote = 'Invalid date range';
+} else {
+    $overallSalesSql = 'SELECT COALESCE(SUM(total_amount), 0) FROM sales';
+    $overallSalesParams = [];
+    if ($dateFrom !== '') {
+        $overallSalesSql .= ' WHERE sale_date >= :date_from';
+        $overallSalesParams['date_from'] = $dateFrom;
+    }
+    if ($dateTo !== '') {
+        $overallSalesSql .= $dateFrom === '' ? ' WHERE' : ' AND';
+        $overallSalesSql .= ' sale_date <= :date_to';
+        $overallSalesParams['date_to'] = $dateTo;
+    }
+    $overallSalesStatement = $pdo->prepare($overallSalesSql);
+    $overallSalesStatement->execute($overallSalesParams);
+    $overallSales = (float) $overallSalesStatement->fetchColumn();
+
+    if ($dateFrom !== '' || $dateTo !== '') {
+        $formatDate = static fn (string $date): string => DateTimeImmutable::createFromFormat('!Y-m-d', $date)->format('M j, Y');
+        $fromLabel = $dateFrom !== '' ? $formatDate($dateFrom) : null;
+        $toLabel = $dateTo !== '' ? $formatDate($dateTo) : null;
+        $overallSalesNote = $fromLabel !== null && $toLabel !== null
+            ? $fromLabel . ' – ' . $toLabel
+            : ($fromLabel !== null ? 'From ' . $fromLabel : 'Through ' . $toLabel);
+    }
+}
 $salesSummary = $pdo->query(
     'SELECT COUNT(*) AS pigs_sold, COALESCE(SUM(sold_weight), 0) AS weight_sold
      FROM sale_items'
@@ -80,13 +108,13 @@ require __DIR__.'/../includes/header.php';
 ?>
 <div class="page-heading"><div><p class="eyebrow">Transactions</p><h2>Sales</h2><p>Track peso revenue, buyers, and printable receipts.</p></div><a class="btn btn-primary primary-action" href="add.php">+ Create sale</a></div>
 <div class="row g-3 mb-3">
-    <div class="col-sm-6 col-xl-3"><div class="card stat-card dashboard-stat h-100"><div class="stat-top"><span class="metric-icon metric-brand"><i data-lucide="coins" aria-hidden="true"></i></span><span class="stat-label">Overall sales</span></div><div class="stat-value">₱<?= number_format($overallSales, 2) ?></div><div class="stat-note">Across all recorded sales</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="card stat-card dashboard-stat h-100"><div class="stat-top"><span class="metric-icon metric-brand"><i data-lucide="coins" aria-hidden="true"></i></span><span class="stat-label">Overall sales</span></div><div class="stat-value" id="sales-overall-sales">₱<?= number_format($overallSales, 2) ?></div><div class="stat-note" id="sales-overall-sales-note"><?= e($overallSalesNote) ?></div></div></div>
     <div class="col-sm-6 col-xl-3"><div class="card stat-card dashboard-stat h-100"><div class="stat-top"><span class="metric-icon metric-success"><i data-lucide="banknote" aria-hidden="true"></i></span><span class="stat-label">Sales this month</span></div><div class="stat-value">₱<?= number_format($revenue, 2) ?></div><div class="stat-note">From completed transactions</div></div></div>
     <div class="col-sm-6 col-xl-3"><div class="card stat-card dashboard-stat h-100"><div class="stat-top"><span class="metric-icon metric-brand"><i data-lucide="piggy-bank" aria-hidden="true"></i></span><span class="stat-label">Total pigs sold</span></div><div class="stat-value"><?= number_format((int) $salesSummary['pigs_sold']) ?></div><div class="stat-note">Across all recorded sales</div></div></div>
     <div class="col-sm-6 col-xl-3"><div class="card stat-card dashboard-stat h-100"><div class="stat-top"><span class="metric-icon metric-olive"><i data-lucide="scale" aria-hidden="true"></i></span><span class="stat-label">Total weight sold</span></div><div class="stat-value"><?= number_format((float) $salesSummary['weight_sold'], 2) ?> kg</div><div class="stat-note">Across all recorded sales</div></div></div>
 </div>
 <search class="sales-search-region">
-<form class="filter-bar sales-filter-bar mb-3" method="get" action="index.php" data-ajax-filter data-results="#sales-results">
+<form class="filter-bar sales-filter-bar mb-3" method="get" action="index.php" data-ajax-filter data-results="#sales-results" data-summary-value="#sales-overall-sales" data-summary-note="#sales-overall-sales-note">
     <div class="sales-search"><label class="visually-hidden" for="sales-search">Search sales</label><input id="sales-search" class="form-control" type="search" name="search" value="<?= e($search) ?>" placeholder="Search buyer or sale ID" autocomplete="off"></div>
     <div class="sales-filter-controls">
         <div class="sales-filter-field"><label for="sales-date-from">From date</label><input id="sales-date-from" class="form-control" type="date" name="date_from" value="<?= e($dateFrom) ?>" max="<?= e($dateTo) ?>"></div>

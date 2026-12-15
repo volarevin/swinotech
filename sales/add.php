@@ -114,13 +114,31 @@ require __DIR__ . '/../includes/header.php';
 <script>
 (() => {
     const lines = document.getElementById('sale-lines');
+    const syncPigOptions = () => {
+        const selectedPigIds = new Set(
+            Array.from(lines.querySelectorAll('.pig-select input[type="hidden"]'))
+                .map((input) => input.value)
+                .filter(Boolean)
+        );
+        lines.querySelectorAll('.sale-line').forEach((line) => {
+            const selectedPigId = line.querySelector('.pig-select input[type="hidden"]').value;
+            line.querySelectorAll('[data-filter-option]').forEach((option) => {
+                const pigId = option.dataset.filterOption;
+                option.hidden = Boolean(pigId && pigId !== selectedPigId && selectedPigIds.has(pigId));
+            });
+        });
+    };
     const syncWeight = (line) => {
         const selected = line.querySelector('.pig-select input[type="hidden"]').value;
         const option = line.querySelector(`[data-filter-option="${selected}"]`);
         line.querySelector('.recorded-weight').value = option?.dataset.weight || '';
     };
-    const bind = (line) => line.querySelector('.pig-select input[type="hidden"]').addEventListener('change', () => syncWeight(line));
+    const bind = (line) => line.querySelector('.pig-select input[type="hidden"]').addEventListener('change', () => {
+        syncWeight(line);
+        syncPigOptions();
+    });
     bind(lines.querySelector('.sale-line'));
+    syncPigOptions();
     document.getElementById('add-line').addEventListener('click', () => {
         const line = lines.querySelector('.sale-line').cloneNode(true);
         line.querySelector('.pig-select input[type="hidden"]').value = '';
@@ -132,10 +150,12 @@ require __DIR__ . '/../includes/header.php';
         lines.appendChild(line);
         bind(line);
         bindFilterSelects();
+        syncPigOptions();
     });
     document.addEventListener('click', (event) => {
         if (event.target.classList.contains('remove-line') && document.querySelectorAll('.sale-line').length > 1) {
             event.target.closest('.sale-line').remove();
+            syncPigOptions();
         }
     });
 })();

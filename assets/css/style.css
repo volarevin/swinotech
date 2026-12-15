@@ -489,10 +489,19 @@ body, .app-sidebar, .app-main, .topbar, .content, .card, .table-shell, .filter-b
 .report-pen-stats dd { display: flex; flex: 1; align-items: center; justify-content: center; margin: 4px 0 0; overflow-wrap: anywhere; color: var(--ink); font-size: 30px; font-weight: 800; line-height: 1; text-align: center; }
 .report-chart-card .report-card-heading, .report-sales-detail .report-card-heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .report-chart-card .report-card-heading > .report-icon-action { justify-self: end; }
+.report-page-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+.report-page-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.report-page-actions svg { width: 16px; height: 16px; }
 .report-heading-controls { display: flex; flex-wrap: nowrap; align-items: flex-end; justify-content: flex-start; gap: 8px; width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
 .report-heading-controls:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 30%, transparent); outline-offset: 3px; border-radius: 8px; }
 .report-month-search { display: block; flex: 1 0 auto; min-width: 0; }
 .report-month-filter { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 7px; width: max-content; min-width: 100%; margin: 0; }
+.report-sales-detail .report-heading-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; overflow: visible; }
+.report-date-filter { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: flex-end; gap: 8px; width: 100%; min-width: 0; margin: 0; }
+.report-date-field { display: grid; flex: 1 1 170px; gap: 4px; min-width: min(100%, 150px); }
+.report-date-field label { margin: 0; color: var(--muted); font-size: 11px; font-weight: 600; }
+.report-date-field .form-control { width: 100%; min-width: 0; min-height: 44px; }
+.report-clear-dates { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; white-space: nowrap; }
 .report-period-toggle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 0 0 148px; gap: 4px; min-width: 148px; margin: 0; padding: 0; border: 0; }
 .report-period-toggle legend { grid-column: 1 / -1; float: none; width: auto; margin: 0; color: var(--muted); font-size: 11px; font-weight: 600; }
 .report-period-toggle label { position: relative; display: flex; min-width: 0; margin: 0; cursor: pointer; }
@@ -507,6 +516,7 @@ body, .app-sidebar, .app-main, .topbar, .content, .card, .table-shell, .filter-b
 .report-month-filter .monitoring-period-select { min-width: 0; }
 .report-month-filter .form-select { min-height: 48px; }
 .report-heading-controls > .report-icon-action { flex: 0 0 48px; width: 48px; height: 48px; margin-inline-start: auto; }
+.report-sales-detail .report-heading-controls > .report-icon-action { margin-inline-start: 0; }
 .report-filter-status { min-height: 16px; margin: 9px 0 0; color: var(--muted); font-size: 11px; }
 .report-sales-detail { padding: 18px; }
 .report-sales-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-block: 18px; }
@@ -527,7 +537,7 @@ body, .app-sidebar, .app-main, .topbar, .content, .card, .table-shell, .filter-b
 .report-sales-day-track { height: 7px; margin-top: 9px; border-radius: 999px; background: var(--table-stripe); }
 .report-sales-day-track span { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--brand); }
 #report-sales-trend-results.is-updating, #report-environment-results.is-updating, #report-sales-detail-results.is-updating { opacity: .65; transition: opacity 160ms ease; }
-@media (max-width: 700px) { .report-month-filter { min-width: max-content; }.report-month-filter .report-period-toggle { flex-basis: 148px; }.report-filter-select { flex-basis: 112px; }.report-month-filter[data-report-period="yearly"] .report-month-control { flex-basis: 0; }.report-sales-summary { grid-template-columns: minmax(0, 1fr); }.report-sales-day-list { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .report-page-heading { flex-wrap: wrap; }.report-page-actions { justify-content: flex-end; width: 100%; }.report-sales-detail .report-heading-controls { align-items: flex-start; }.report-date-filter { flex-basis: calc(100% - 56px); }.report-date-field { flex-basis: calc(50% - 4px); min-width: 0; }.report-clear-dates { margin-inline-start: auto; }.report-month-filter { min-width: max-content; }.report-month-filter .report-period-toggle { flex-basis: 148px; }.report-filter-select { flex-basis: 112px; }.report-month-filter[data-report-period="yearly"] .report-month-control { flex-basis: 0; }.report-sales-summary { grid-template-columns: minmax(0, 1fr); }.report-sales-day-list { grid-template-columns: minmax(0, 1fr); } }
 @media (forced-colors: active) { .report-period-toggle input:checked + span { border-color: Highlight; color: HighlightText; background: Highlight; } }
 @media (prefers-reduced-motion: reduce) { .report-period-toggle label span { transition: none; }.report-month-control, .report-month-filter[data-report-period="yearly"] .report-month-control { transition: opacity 100ms linear, visibility 0s; transform: none; }.report-month-filter[data-report-period="yearly"] .report-month-control { visibility: hidden; }#report-sales-trend-results.is-updating, #report-environment-results.is-updating, #report-sales-detail-results.is-updating { transition: none; } }
 .population-bars { display: grid; gap: 14px; margin-top: 20px; }

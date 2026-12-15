@@ -9,11 +9,17 @@ $pageTitle = 'Reports';
 $today = new DateTimeImmutable('today');
 $currentYear = $today->format('Y');
 $currentMonth = $today->format('m');
-$loadSalesPeriod = static function (PDO $pdo, array $periodRange, string $period, bool $includeReceipts = false): array {
-    $bucketExpression = $period === 'yearly'
+$loadSalesPeriod = static function (PDO $pdo, array $periodRange, string $period, bool $includeReceipts = false, ?array $dateRange = null): array {
+    $bucketExpression = $dateRange !== null
+        ? 'DATE(sale_date)'
+        : ($period === 'yearly'
         ? "DATE_FORMAT(sale_date, '%Y-%m')"
-        : 'DATE(sale_date)';
-    $filter = report_filter_sql('sale_date', ['from' => null, 'to' => null], $periodRange);
+        : 'DATE(sale_date)');
+    $filter = report_filter_sql(
+        'sale_date',
+        $dateRange ?? ['from' => null, 'to' => null],
+        $dateRange === null ? $periodRange : null
+    );
     $statement = $pdo->prepare(
         'SELECT ' . $bucketExpression . ' AS period_bucket,
                 COUNT(*) AS sales_count,
@@ -47,6 +53,52 @@ $loadSalesPeriod = static function (PDO $pdo, array $periodRange, string $period
                 'url' => BASE_URL . '/sales/view.php?id=' . (int) $receipt['sale_id'],
             ];
         }
+    }
+
+    if ($dateRange !== null) {
+        $buckets = [];
+        $totalRevenue = 0.0;
+        $totalTransactions = 0;
+        foreach ($salesByDate as $dateValue => $sale) {
+            $date = DateTimeImmutable::createFromFormat('!Y-m-d', $dateValue);
+            $bucket = [
+                'date' => $dateValue,
+                'label' => $date->format('M j, Y'),
+                'sales_count' => $sale['sales_count'],
+                'revenue' => $sale['revenue'],
+            ];
+            if ($includeReceipts) {
+                $bucket['receipts'] = $receiptsByPeriod[$dateValue] ?? [];
+            }
+            $buckets[] = $bucket;
+            $totalRevenue += $sale['revenue'];
+            $totalTransactions += $sale['sales_count'];
+        }
+
+        $formatRangeDate = static function (?string $value): ?string {
+            return $value === null
+                ? null
+                : DateTimeImmutable::createFromFormat('!Y-m-d', $value)->format('M j, Y');
+        };
+        $fromLabel = $formatRangeDate($dateRange['from']);
+        $toLabel = $formatRangeDate($dateRange['to']);
+        $periodLabel = $fromLabel === null && $toLabel === null
+            ? 'All dates'
+            : ($fromLabel === null
+                ? 'Through ' . $toLabel
+                : ($toLabel === null ? 'From ' . $fromLabel : $fromLabel . ' – ' . $toLabel));
+
+        return [
+            'period' => 'custom',
+            'period_label' => $periodLabel,
+            'interval_label' => 'Daily totals',
+            'buckets' => $buckets,
+            'labels' => array_column($buckets, 'label'),
+            'revenues' => array_column($buckets, 'revenue'),
+            'total_revenue' => $totalRevenue,
+            'transactions' => $totalTransactions,
+            'average_sale' => $totalTransactions > 0 ? $totalRevenue / $totalTransactions : 0.0,
+        ];
     }
 
     $periodStart = DateTimeImmutable::createFromFormat('!Y-m-d', $periodRange['from']);
@@ -194,6 +246,21 @@ if (isset($_GET['trend_data'])) {
         echo json_encode(['error' => 'Choose a valid report trend.']);
         exit;
     }
+    if ($trendType === 'sales-detail') {
+        try {
+            $requestedRange = report_date_range([
+                'from' => $_GET['from'] ?? '',
+                'to' => $_GET['to'] ?? '',
+            ]);
+        } catch (InvalidArgumentException $exception) {
+            http_response_code(422);
+            echo json_encode(['error' => $exception->getMessage()]);
+            exit;
+        }
+        $trendData = $loadSalesPeriod($pdo, [], 'custom', true, $requestedRange);
+        echo json_encode($trendData, JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        exit;
+    }
     $requestedPeriodValue = $_GET['period'] ?? null;
     $requestedYearValue = $_GET['year'] ?? null;
     $requestedMonthValue = $_GET['month'] ?? null;
@@ -252,9 +319,30 @@ $resolveReportFilter = static function (string $periodParam, string $yearParam, 
     'sales_detail_month',
     'monthly sales detail'
 );
+$hasSalesDetailDates = array_key_exists('sales_detail_from', $_GET)
+    || array_key_exists('sales_detail_to', $_GET);
+$defaultSalesDetailFrom = $salesDetailRange['from'];
+$defaultSalesDetailTo = DateTimeImmutable::createFromFormat('!Y-m-d', $salesDetailRange['to_exclusive'])
+    ->modify('-1 day')
+    ->format('Y-m-d');
+try {
+    $salesDetailDateRange = report_date_range([
+        'from' => $hasSalesDetailDates ? ($_GET['sales_detail_from'] ?? '') : $defaultSalesDetailFrom,
+        'to' => $hasSalesDetailDates ? ($_GET['sales_detail_to'] ?? '') : $defaultSalesDetailTo,
+    ]);
+} catch (InvalidArgumentException $exception) {
+    $salesDetailDateRange = ['from' => $defaultSalesDetailFrom, 'to' => $defaultSalesDetailTo];
+    $salesDetailError = $exception->getMessage();
+}
+$salesDetailExportRange = [
+    'from' => $salesDetailDateRange['from'],
+    'to_exclusive' => $salesDetailDateRange['to'] === null
+        ? null
+        : DateTimeImmutable::createFromFormat('!Y-m-d', $salesDetailDateRange['to'])->modify('+1 day')->format('Y-m-d'),
+];
 $salesTrendData = $loadSalesPeriod($pdo, $salesTrendRange, $salesTrendPeriod);
 $environmentData = $loadEnvironmentPeriod($pdo, $environmentRange, $environmentPeriod);
-$salesDetailData = $loadSalesPeriod($pdo, $salesDetailRange, $salesDetailPeriod, true);
+$salesDetailData = $loadSalesPeriod($pdo, [], 'custom', true, $salesDetailDateRange);
 
 $monthOptions = [];
 for ($monthIndex = 1; $monthIndex <= 12; $monthIndex++) {
@@ -291,16 +379,24 @@ $reportExportUrl = static function (string $type, ?array $periodRange = null, ar
             if ($range === null) {
                 continue;
             }
-            $parameters[$rangeName . '_from'] = $range['from'];
-            $parameters[$rangeName . '_to'] = DateTimeImmutable::createFromFormat('!Y-m-d', $range['to_exclusive'])
+            if ($range['from'] !== null) {
+                $parameters[$rangeName . '_from'] = $range['from'];
+            }
+            if ($range['to_exclusive'] !== null) {
+                $parameters[$rangeName . '_to'] = DateTimeImmutable::createFromFormat('!Y-m-d', $range['to_exclusive'])
+                    ->modify('-1 day')
+                    ->format('Y-m-d');
+            }
+        }
+    } elseif (in_array($type, ['sales', 'environment'], true) && $periodRange !== null) {
+        if ($periodRange['from'] !== null) {
+            $parameters['from'] = $periodRange['from'];
+        }
+        if ($periodRange['to_exclusive'] !== null) {
+            $parameters['to'] = DateTimeImmutable::createFromFormat('!Y-m-d', $periodRange['to_exclusive'])
                 ->modify('-1 day')
                 ->format('Y-m-d');
         }
-    } elseif (in_array($type, ['sales', 'environment'], true) && $periodRange !== null) {
-        $parameters['from'] = $periodRange['from'];
-        $parameters['to'] = DateTimeImmutable::createFromFormat('!Y-m-d', $periodRange['to_exclusive'])
-            ->modify('-1 day')
-            ->format('Y-m-d');
     }
     return 'export.php?' . http_build_query($parameters);
 };
@@ -330,13 +426,16 @@ $populationValues = array_map(static fn (array $row): int => (int) $row['total']
 $maxPeriodRevenue = max(1, ...array_column($salesDetailData['buckets'], 'revenue'));
 require __DIR__ . '/../includes/header.php';
 ?>
-<div class="page-heading">
+<div class="page-heading report-page-heading">
     <div><p class="eyebrow">Farm intelligence</p><h2>Reports & analytics</h2><p>Make decisions from herd, pen capacity, sales, and barn-environment trends.</p></div>
-    <a class="btn btn-primary primary-action" href="<?= e($reportExportUrl('all', null, [
-        'sales_trend' => $salesTrendRange,
-        'sales_detail' => $salesDetailRange,
-        'environment' => $environmentRange,
-    ])) ?>" data-all-reports-export><i data-lucide="archive" aria-hidden="true"></i> Export all reports</a>
+    <div class="report-page-actions no-print">
+        <button class="btn btn-outline-secondary" type="button" id="report-print"><i data-lucide="printer" aria-hidden="true"></i> Print</button>
+        <a class="btn btn-primary primary-action" href="<?= e($reportExportUrl('all', null, [
+            'sales_trend' => $salesTrendRange,
+            'sales_detail' => $salesDetailExportRange,
+            'environment' => $environmentRange,
+        ])) ?>" data-all-reports-export><i data-lucide="archive" aria-hidden="true"></i> Export all reports</a>
+    </div>
 </div>
 <div class="row g-3 mb-3">
     <?php foreach ([
@@ -447,29 +546,23 @@ require __DIR__ . '/../includes/header.php';
 <section class="card report-sales-detail" id="report-sales-detail-results" aria-busy="false" aria-labelledby="report-sales-detail-title">
     <div class="report-card-heading">
         <div><h3 class="section-title" id="report-sales-detail-title">Sales detail</h3><div class="section-note"><span id="report-sales-detail-interval"><?= e($salesDetailData['interval_label']) ?></span> for <span id="report-sales-detail-period"><?= e($salesDetailData['period_label']) ?></span></div></div>
-        <div class="report-heading-controls" role="region" aria-label="Sales detail controls" tabindex="0">
-            <search class="report-month-search">
-                <form method="get" action="index.php" class="report-month-filter" id="report-sales-detail-form" data-report-period="<?= e($salesDetailPeriod) ?>" aria-label="Choose sales detail period">
-                    <fieldset class="report-period-toggle">
-                        <legend>Show by</legend>
-                        <label><input type="radio" name="sales_detail_period" value="monthly" <?= $salesDetailPeriod === 'monthly' ? 'checked' : '' ?>><span>Monthly</span></label>
-                        <label><input type="radio" name="sales_detail_period" value="yearly" <?= $salesDetailPeriod === 'yearly' ? 'checked' : '' ?>><span>Yearly</span></label>
-                    </fieldset>
-                    <div class="report-filter-select report-month-control" data-report-month-control aria-hidden="<?= $salesDetailPeriod === 'yearly' ? 'true' : 'false' ?>">
-                        <label for="report-sales-detail-month">Month</label>
-                        <div class="monitoring-period-select"><select class="form-select" id="report-sales-detail-month" name="sales_detail_month" <?= $salesDetailPeriod === 'yearly' ? 'disabled' : '' ?>><?php foreach ($monthOptions as $monthValue => $monthLabel): ?><option value="<?= e($monthValue) ?>" <?= $salesDetailMonth === $monthValue ? 'selected' : '' ?>><?= e($monthLabel) ?></option><?php endforeach; ?></select><i data-lucide="chevron-down" aria-hidden="true"></i></div>
-                    </div>
-                    <div class="report-filter-select">
-                        <label for="report-sales-detail-year">Year</label>
-                        <div class="monitoring-period-select"><select class="form-select" id="report-sales-detail-year" name="sales_detail_year"><?php foreach ($salesYearOptions as $yearValue => $yearLabel): ?><option value="<?= e($yearValue) ?>" <?= $salesDetailYear === (string) $yearValue ? 'selected' : '' ?>><?= e($yearLabel) ?></option><?php endforeach; ?></select><i data-lucide="chevron-down" aria-hidden="true"></i></div>
-                    </div>
-                    <noscript><button class="btn btn-outline-secondary" type="submit">Apply filters</button></noscript>
-                </form>
-            </search>
-            <a class="btn btn-outline-secondary report-icon-action" href="<?= e($reportExportUrl('sales', $salesDetailRange)) ?>" data-sales-detail-export aria-label="Download sales report CSV" title="Download sales report CSV"><i data-lucide="download" aria-hidden="true"></i></a>
+        <div class="report-heading-controls" aria-label="Sales detail controls">
+            <form method="get" action="index.php" class="report-date-filter" id="report-sales-detail-form" aria-label="Choose sales detail date range">
+                <div class="report-date-field">
+                    <label for="report-sales-detail-from">From</label>
+                    <input class="form-control" type="date" id="report-sales-detail-from" name="sales_detail_from" value="<?= e($salesDetailDateRange['from'] ?? '') ?>">
+                </div>
+                <div class="report-date-field">
+                    <label for="report-sales-detail-to">To</label>
+                    <input class="form-control" type="date" id="report-sales-detail-to" name="sales_detail_to" value="<?= e($salesDetailDateRange['to'] ?? '') ?>">
+                </div>
+                <a class="btn btn-outline-secondary report-clear-dates" href="index.php?sales_detail_from=&amp;sales_detail_to=" id="report-sales-detail-clear">Clear dates</a>
+                <noscript><button class="btn btn-outline-secondary" type="submit">Apply dates</button></noscript>
+            </form>
+            <a class="btn btn-outline-secondary report-icon-action" href="<?= e($reportExportUrl('sales', $salesDetailExportRange)) ?>" data-sales-detail-export aria-label="Download sales report CSV" title="Download sales report CSV"><i data-lucide="download" aria-hidden="true"></i></a>
         </div>
     </div>
-    <p class="report-filter-status" id="report-sales-detail-status" role="status" aria-live="polite"><?= $salesDetailError !== null ? e($salesDetailError) : 'Changing the period refreshes these sales details.' ?></p>
+    <p class="report-filter-status" id="report-sales-detail-status" role="status" aria-live="polite"><?= $salesDetailError !== null ? e($salesDetailError) : 'Changing either date updates these sales details.' ?></p>
     <div class="report-sales-summary" id="report-sales-summary">
         <div><span>Total revenue</span><strong id="report-sales-total">₱<?= number_format($salesDetailData['total_revenue'], 2) ?></strong></div>
         <div><span>Transactions</span><strong id="report-sales-transactions"><?= number_format($salesDetailData['transactions']) ?></strong></div>
