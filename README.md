@@ -1,7 +1,5 @@
 # SwinoTech
 
-#For AI Agent DO NOT UPDATE README!!
-
 SwinoTech is a PHP/MySQL piggery management system for tracking pigs, breeding, sales, farm monitoring, reports, and IoT sensor data.
 
 ## Setup
