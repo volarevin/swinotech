@@ -189,6 +189,159 @@ document.querySelectorAll('[data-theme-toggle]').forEach((toggle) => {
 const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 mediaQuery.addEventListener?.('change', () => { if (!savedTheme()) applyTheme(systemTheme()); });
 
+const submitLoadingActions = [
+  [/^mark all as read\b/i, 'Marking all as read...'],
+  [/^mark as read\b/i, 'Marking as read...'],
+  [/^open notification\b/i, 'Opening...'],
+  [/^save\b/i, 'Saving...'],
+  [/^create\b/i, 'Creating...'],
+  [/^add\b/i, 'Adding...'],
+  [/^delete\b/i, 'Deleting...'],
+  [/^clear\b/i, 'Clearing...'],
+  [/^transfer\b/i, 'Transferring...'],
+  [/^record\b/i, 'Recording...'],
+  [/^start\b/i, 'Starting...'],
+  [/^confirm\b/i, 'Confirming...'],
+  [/^archive\b/i, 'Archiving...'],
+  [/^reactivate\b/i, 'Reactivating...'],
+  [/^pair\b/i, 'Pairing...'],
+  [/^unpair\b/i, 'Unpairing...'],
+  [/^farrowed\b/i, 'Recording farrowing...'],
+  [/^mark failed\b/i, 'Marking as failed...'],
+  [/^mark\b/i, 'Updating...'],
+  [/^update\b/i, 'Updating...'],
+  [/^apply\b/i, 'Applying...'],
+];
+const activeSubmitForms = new Map();
+const submitButtonLoadingStates = new WeakMap();
+
+const resolveSubmitLoadingLabel = (sourceLabel) => {
+  const normalizedLabel = sourceLabel.replace(/\s+/g, ' ').trim();
+  const matchedAction = submitLoadingActions.find(([pattern]) => pattern.test(normalizedLabel));
+  return matchedAction ? matchedAction[1] : 'Submitting...';
+};
+
+function beginSubmitLoading(form, button, submitter) {
+  let state = submitButtonLoadingStates.get(button);
+  if (!state) {
+    const visibleLabel = button.innerText?.trim() || button.textContent.trim();
+    const customLabel = button.dataset.loadingLabel?.trim();
+    const sourceLabel = customLabel || button.getAttribute('aria-label')?.trim() || visibleLabel;
+    const loadingLabel = customLabel || resolveSubmitLoadingLabel(sourceLabel);
+    const status = document.createElement('span');
+    status.className = 'visually-hidden';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    status.setAttribute('aria-atomic', 'true');
+    form.append(status);
+
+    const loadingIndicator = document.createElement('span');
+    loadingIndicator.className = 'submit-button-loading';
+    const spinner = document.createElement('progress');
+    spinner.className = 'submit-loading-spinner';
+    spinner.setAttribute('aria-label', loadingLabel);
+    loadingIndicator.append(spinner);
+    if (visibleLabel) {
+      const loadingText = document.createElement('span');
+      loadingText.setAttribute('aria-hidden', 'true');
+      loadingText.textContent = loadingLabel;
+      loadingIndicator.append(loadingText);
+    }
+
+    state = {
+      button,
+      form,
+      originalChildren: Array.from(button.childNodes),
+      originalDisabled: button.disabled,
+      originalAriaLabel: button.getAttribute('aria-label'),
+      originalAriaBusy: button.getAttribute('aria-busy'),
+      loadingLabel,
+      loadingIndicator,
+      status,
+      actionValue: null,
+      isLoading: false,
+    };
+    submitButtonLoadingStates.set(button, state);
+  }
+
+  if (state.isLoading) return state;
+  state.status.textContent = state.loadingLabel;
+  state.button.replaceChildren(state.loadingIndicator);
+  state.button.setAttribute('aria-busy', 'true');
+  state.button.setAttribute('aria-label', state.loadingLabel);
+  state.button.disabled = true;
+
+  if (submitter === button && button.name) {
+    const actionValue = document.createElement('input');
+    actionValue.type = 'hidden';
+    actionValue.name = button.name;
+    actionValue.value = button.value;
+    form.append(actionValue);
+    state.actionValue = actionValue;
+  }
+
+  state.isLoading = true;
+  return state;
+}
+
+function restoreSubmitLoading(state) {
+  if (!state || !state.isLoading) return;
+  state.button.replaceChildren(...state.originalChildren);
+  state.button.disabled = state.originalDisabled;
+  if (state.originalAriaLabel === null) state.button.removeAttribute('aria-label');
+  else state.button.setAttribute('aria-label', state.originalAriaLabel);
+  if (state.originalAriaBusy === null) state.button.removeAttribute('aria-busy');
+  else state.button.setAttribute('aria-busy', state.originalAriaBusy);
+  state.status.textContent = '';
+  state.actionValue?.remove();
+  state.actionValue = null;
+  state.isLoading = false;
+}
+
+document.addEventListener('submit', (event) => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement)) return;
+  if (form.matches('[data-login-form], [data-notification-read-form], [data-notification-read-all-form]')) return;
+  if (activeSubmitForms.has(form)) {
+    event.preventDefault();
+    return;
+  }
+  if (event.defaultPrevented || !(event.submitter instanceof HTMLButtonElement) || event.submitter.form !== form) return;
+
+  const submitter = event.submitter;
+  const method = submitter.hasAttribute('formmethod') ? submitter.formMethod : form.method;
+  if ((method || 'get').toLowerCase() !== 'post') return;
+  activeSubmitForms.set(form, beginSubmitLoading(form, submitter, submitter));
+});
+
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  activeSubmitForms.forEach((state) => restoreSubmitLoading(state));
+  activeSubmitForms.clear();
+});
+
+const loginForm = document.querySelector('[data-login-form]');
+if (loginForm) {
+  const submitButton = loginForm.querySelector('[data-login-submit]');
+  const submitLabel = loginForm.querySelector('[data-login-submit-label]');
+  const submitIcon = loginForm.querySelector('[data-login-submit-icon]');
+  const loadingIndicator = loginForm.querySelector('[data-login-submit-loading]');
+  const loadingStatus = loginForm.querySelector('[data-login-submit-status]');
+  if (!submitButton || !submitLabel || !submitIcon || !loadingIndicator || !loadingStatus) {
+    console.error('Login form loading indicator markup is incomplete.');
+  } else {
+    loginForm.addEventListener('submit', () => {
+      submitButton.disabled = true;
+      submitButton.setAttribute('aria-busy', 'true');
+      submitButton.setAttribute('aria-label', 'Signing in...');
+      submitLabel.hidden = true;
+      submitIcon.hidden = true;
+      loadingIndicator.hidden = false;
+      loadingStatus.textContent = 'Signing in...';
+    });
+  }
+}
+
 document.querySelectorAll('.content > *, .login-card, .login-brand > div').forEach((element, index) => {
   element.classList.add('reveal');
   element.style.setProperty('--reveal-delay', `${Math.min(index, 6) * 55}ms`);
@@ -260,17 +413,31 @@ const auditChangeBefore = document.getElementById('audit-change-before');
 const auditChangeAfter = document.getElementById('audit-change-after');
 const auditChangeClose = document.getElementById('audit-change-close');
 if (auditChangeModal && auditChangeAction && auditChangeBefore && auditChangeAfter && auditChangeClose) {
-  const parseAuditValue = (value) => String(value || 'Not available')
-    .split(';')
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-    .map((entry) => {
-      const separator = entry.indexOf(':');
-      return {
-        label: separator > 0 ? entry.slice(0, separator).trim() : '',
-        value: separator > 0 ? entry.slice(separator + 1).trim() : entry
-      };
-    });
+  const parseAuditValue = (value) => {
+    const rawValue = String(value || 'Not available').trim();
+    try {
+      const snapshot = JSON.parse(rawValue);
+      if (snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot)) {
+        return Object.entries(snapshot).map(([label, detail]) => ({
+          label,
+          value: detail === null || detail === undefined ? 'Not available' : String(detail)
+        }));
+      }
+    } catch {
+      // Older audit rows use a semicolon-delimited format.
+    }
+    return rawValue
+      .split(';')
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+      .map((entry) => {
+        const separator = entry.indexOf(':');
+        return {
+          label: separator > 0 ? entry.slice(0, separator).trim() : '',
+          value: separator > 0 ? entry.slice(separator + 1).trim() : entry
+        };
+      });
+  };
   const renderAuditValue = (container, entries, changedLabels) => {
     container.replaceChildren();
     entries.forEach((entry) => {
@@ -564,11 +731,13 @@ document.addEventListener('submit', async (event) => {
   const form = event.target.closest('[data-notification-read-form]');
   if (!form) return;
   event.preventDefault();
+  if (activeSubmitForms.has(form)) return;
   const button = form.querySelector('button[type="submit"]');
   const errorMessage = form.querySelector('[data-notification-error]');
   const notificationId = form.closest('[data-notification]')?.dataset.notificationId;
   if (!button || !errorMessage || !notificationId) return;
-  button.disabled = true;
+  const loadingState = beginSubmitLoading(form, button, event.submitter);
+  activeSubmitForms.set(form, loadingState);
   errorMessage.textContent = '';
 
   try {
@@ -607,10 +776,12 @@ document.addEventListener('submit', async (event) => {
           : 'No unread notifications.';
       }
     });
+    activeSubmitForms.delete(form);
   } catch (error) {
     console.error(error);
     errorMessage.textContent = 'Could not mark this notification as read. Please try again.';
-    button.disabled = false;
+    restoreSubmitLoading(loadingState);
+    activeSubmitForms.delete(form);
   }
 });
 
@@ -618,10 +789,12 @@ document.addEventListener('submit', async (event) => {
   const form = event.target.closest('[data-notification-read-all-form]');
   if (!form) return;
   event.preventDefault();
+  if (activeSubmitForms.has(form)) return;
   const button = form.querySelector('button[type="submit"]');
   const errorMessage = form.querySelector('[data-notification-all-error]');
   if (!button || !errorMessage) return;
-  button.disabled = true;
+  const loadingState = beginSubmitLoading(form, button, event.submitter);
+  activeSubmitForms.set(form, loadingState);
   errorMessage.textContent = '';
 
   try {
@@ -643,10 +816,12 @@ document.addEventListener('submit', async (event) => {
       emptyState.textContent = 'No unread notifications.';
       emptyState.hidden = false;
     });
+    activeSubmitForms.delete(form);
   } catch (error) {
     console.error(error);
     errorMessage.textContent = 'Could not mark all notifications as read. Please try again.';
-    button.disabled = false;
+    restoreSubmitLoading(loadingState);
+    activeSubmitForms.delete(form);
   }
 });
 
@@ -813,6 +988,40 @@ function bindFilterSelects() {
     const menu = select.querySelector('.filter-select-menu');
     const input = select.querySelector('input[type="hidden"]');
     if (!toggle || !menu || !input) return;
+    const required = select.dataset.required === 'true';
+    const validationError = select.querySelector('[data-filter-select-error]');
+    const originalDescription = toggle.getAttribute('aria-describedby');
+    let validationAttempted = false;
+    const updateRequiredState = () => {
+      if (!required) return true;
+      const invalid = input.value === '';
+      const showError = validationAttempted && invalid;
+      toggle.setAttribute('aria-invalid', String(showError));
+      if (validationError) {
+        validationError.hidden = !showError;
+        if (showError) {
+          toggle.setAttribute('aria-describedby', [originalDescription, validationError.id].filter(Boolean).join(' '));
+        } else if (originalDescription) {
+          toggle.setAttribute('aria-describedby', originalDescription);
+        } else {
+          toggle.removeAttribute('aria-describedby');
+        }
+      }
+      return !invalid;
+    };
+    if (required) {
+      updateRequiredState();
+      const form = select.closest('form');
+      if (form) {
+        form.addEventListener('submit', (event) => {
+          validationAttempted = true;
+          if (!updateRequiredState()) {
+            event.preventDefault();
+            toggle.focus();
+          }
+        });
+      }
+    }
     let closeTimer;
     const close = () => {
       window.clearTimeout(closeTimer);
@@ -837,7 +1046,13 @@ function bindFilterSelects() {
       if (!option) return;
       input.value = option.dataset.filterOption || '';
       input.dispatchEvent(new Event('change', { bubbles: true }));
-      toggle.firstChild.textContent = option.textContent;
+      if (required && validationAttempted) updateRequiredState();
+      const selectedLabel = toggle.querySelector('[data-filter-select-label]');
+      if (selectedLabel) {
+        selectedLabel.textContent = option.dataset.filterLabel || option.textContent.trim();
+      } else if (toggle.firstChild && toggle.firstChild.nodeType === Node.TEXT_NODE) {
+        toggle.firstChild.textContent = option.textContent.trim();
+      }
       menu.querySelectorAll('[data-filter-option]').forEach((item) => item.setAttribute('aria-selected', String(item === option)));
       close();
       select.closest('form')?.dispatchEvent(new Event('filterchange', { bubbles: true }));
@@ -847,6 +1062,13 @@ function bindFilterSelects() {
     });
   });
 }
+
+document.addEventListener('filterchange', (event) => {
+  const form = event.target;
+  if (form instanceof HTMLFormElement && form.matches('form[data-auto-submit-filter]')) {
+    form.requestSubmit();
+  }
+});
 
 async function refreshFilteredList(form, url) {
   const target = document.querySelector('.table-shell');
@@ -1030,6 +1252,17 @@ function bindAjaxFilters() {
         update(buildUrl());
       });
     });
+    const resetDateFilters = form.querySelector('[data-reset-date-filters]');
+    if (resetDateFilters && dateFrom && dateTo) {
+      resetDateFilters.addEventListener('click', () => {
+        if (!dateFrom.value && !dateTo.value) return;
+        dateFrom.value = '';
+        dateTo.value = '';
+        syncDateBounds();
+        window.clearTimeout(timer);
+        update(buildUrl());
+      });
+    }
     form.addEventListener('filterchange', () => update(buildUrl()));
   });
 }
@@ -1051,29 +1284,82 @@ function bindAuditFilter() {
     });
     return url;
   };
-  const update = (url) => {
+  const syncFilters = (url) => {
+    const roleInput = form.querySelector('input[name="role"]');
+    const requestedRole = url.searchParams.get('role') || '';
+    const role = ['admin', 'staff'].includes(requestedRole) ? requestedRole : '';
+    if (roleInput) roleInput.value = role;
+    if (search) search.value = url.searchParams.get('search') || '';
+
+    const typeInput = form.querySelector('input[name="type"]');
+    const typeSelect = typeInput && typeInput.closest('[data-filter-select]');
+    if (typeInput && typeSelect) {
+      const options = Array.from(typeSelect.querySelectorAll('[data-filter-option]'));
+      const selectedOption = options.find((option) => option.dataset.filterOption === (url.searchParams.get('type') || ''))
+        || options.find((option) => option.dataset.filterOption === '');
+      typeInput.value = selectedOption ? selectedOption.dataset.filterOption : '';
+      options.forEach((option) => {
+        option.setAttribute('aria-selected', option === selectedOption ? 'true' : 'false');
+      });
+      const toggle = typeSelect.querySelector('[data-filter-select-toggle]');
+      const label = selectedOption && (selectedOption.dataset.filterLabel || selectedOption.textContent.trim());
+      const textNode = toggle && Array.from(toggle.childNodes).find((node) => node.nodeType === Node.TEXT_NODE);
+      if (textNode && label) textNode.textContent = label;
+    }
+
+    if (roleToggle) {
+      roleToggle.classList.toggle('active', role !== '');
+      roleToggle.lastChild.textContent = role === 'staff' ? 'Staff only' : (role === 'admin' ? 'Admin only' : 'All users');
+    }
+  };
+  const showError = () => {
+    let error = target.querySelector('[data-audit-request-error]');
+    if (!error) {
+      error = document.createElement('div');
+      error.className = 'alert alert-danger';
+      error.setAttribute('role', 'alert');
+      error.dataset.auditRequestError = '';
+      target.prepend(error);
+    }
+    error.textContent = 'Could not load audit logs. Please try again.';
+  };
+  const update = (url, historyMode = 'replace') => {
     if (request) request.abort();
-    request = new AbortController();
+    const controller = new AbortController();
+    request = controller;
+    target.querySelector('[data-audit-request-error]')?.remove();
     target.setAttribute('aria-busy', 'true');
     target.classList.add('is-updating');
     form.classList.add('is-loading');
-    fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: request.signal })
+    fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error(`Audit filter request failed (${response.status})`);
         return response.text();
       })
       .then((html) => {
+        if (request !== controller) return;
         const parsed = new DOMParser().parseFromString(html, 'text/html');
         const replacement = parsed.querySelector('#audit-results-fragment');
         if (!replacement) throw new Error('Filtered audit results were not returned.');
         target.replaceChildren(...replacement.childNodes);
-        window.history.replaceState({}, '', url.toString());
+        const deleteForm = target.closest('form[data-audit-delete-form]');
+        if (deleteForm) deleteForm.action = url.toString();
+        if (historyMode === 'push') window.history.pushState({}, '', url.toString());
+        else if (historyMode === 'replace') window.history.replaceState({}, '', url.toString());
         if (window.lucide) window.lucide.createIcons();
+        if (historyMode === 'push') target.querySelector('.table-pagination-status')?.focus();
       })
-      .catch((error) => { if (error.name !== 'AbortError') console.error(error); })
+      .catch((error) => {
+        if (error.name === 'AbortError' || request !== controller) return;
+        console.error(error);
+        showError();
+      })
       .finally(() => {
+        if (request !== controller) return;
+        request = null;
         form.classList.remove('is-loading');
         target.setAttribute('aria-busy', 'false');
+        target.classList.remove('is-updating');
       });
   };
   const apply = () => {
@@ -1100,12 +1386,126 @@ function bindAuditFilter() {
       roleToggle.lastChild.textContent = nextRole === 'staff' ? 'Staff only' : (nextRole === 'admin' ? 'Admin only' : 'All users');
     });
   }
+  target.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest('.audit-pagination a[data-audit-page][href]');
+    if (
+      !link
+      || event.defaultPrevented
+      || event.button !== 0
+      || event.metaKey
+      || event.ctrlKey
+      || event.shiftKey
+      || event.altKey
+      || link.hasAttribute('download')
+      || (link.target && link.target !== '_self')
+    ) return;
+
+    const url = new URL(link.href, window.location.href);
+    if (url.origin !== window.location.origin) return;
+
+    event.preventDefault();
+    update(url, 'push');
+  });
+  window.addEventListener('popstate', () => {
+    window.clearTimeout(timer);
+    const url = new URL(window.location.href);
+    syncFilters(url);
+    update(url, 'none');
+  });
+}
+
+function bindPenHistoryPagination() {
+  const sectionSelector = '.pen-history-card';
+  if (!document.querySelector(sectionSelector)) return;
+
+  let request;
+  const loadPage = async (url, addHistoryEntry) => {
+    if (request) request.abort();
+    const controller = new AbortController();
+    request = controller;
+    const currentSection = document.querySelector(sectionSelector);
+    if (!currentSection) return;
+
+    const tableHeight = currentSection.querySelector('.pen-history-table')?.getBoundingClientRect().height || 0;
+    currentSection.setAttribute('aria-busy', 'true');
+    const status = currentSection.querySelector('.pen-history-pagination [role="status"]');
+    if (status) status.textContent = 'Loading transfer history…';
+
+    try {
+      const response = await fetch(url.toString(), {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error(`Transfer history request failed (${response.status}).`);
+
+      const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const replacement = parsed.querySelector(sectionSelector);
+      if (!replacement) throw new Error('Transfer history was not returned.');
+      if (request !== controller) return;
+
+      const replacementTable = replacement.querySelector('.pen-history-table');
+      if (replacementTable && tableHeight > 0) {
+        replacementTable.style.minBlockSize = `${Math.ceil(tableHeight)}px`;
+      }
+      currentSection.replaceWith(replacement);
+      if (addHistoryEntry) window.history.pushState({ transferHistoryPage: true }, '', url.toString());
+      if (window.lucide) window.lucide.createIcons();
+      replacement.querySelector('.pen-history-pagination [role="status"]')?.focus({ preventScroll: true });
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      console.error('Unable to load transfer history.', error);
+      if (request !== controller) return;
+
+      const latestSection = document.querySelector(sectionSelector);
+      if (latestSection) {
+        latestSection.setAttribute('aria-busy', 'false');
+        const latestStatus = latestSection.querySelector('.pen-history-pagination [role="status"]');
+        if (latestStatus) latestStatus.textContent = 'Unable to load transfer history. Please try again.';
+      }
+    } finally {
+      if (request === controller) {
+        const latestSection = document.querySelector(sectionSelector);
+        if (latestSection) latestSection.setAttribute('aria-busy', 'false');
+        request = null;
+      }
+    }
+  };
+
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest('.pen-history-pagination a[href]');
+    if (
+      !link
+      || event.defaultPrevented
+      || event.button !== 0
+      || event.metaKey
+      || event.ctrlKey
+      || event.shiftKey
+      || event.altKey
+      || link.hasAttribute('download')
+      || (link.target && link.target !== '_self')
+    ) return;
+
+    const url = new URL(link.href, window.location.href);
+    if (url.origin !== window.location.origin) return;
+
+    event.preventDefault();
+    loadPage(url, true);
+  });
+
+  window.addEventListener('popstate', () => {
+    if (document.querySelector(sectionSelector)) {
+      loadPage(new URL(window.location.href), false);
+    }
+  });
 }
 
 bindFilterSelects();
 bindPigFilter();
 bindAjaxFilters();
 bindAuditFilter();
+bindPenHistoryPagination();
 
 document.querySelectorAll('button, .btn, .icon-button, .sidebar-nav a, .mobile-nav-link').forEach((element) => {
   element.addEventListener('pointerdown', () => element.classList.add('is-pressed'));

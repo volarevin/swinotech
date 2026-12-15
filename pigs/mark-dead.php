@@ -1,11 +1,16 @@
 <?php
-require __DIR__ . '/../includes/auth.php'; require_login(); require __DIR__ . '/../includes/db.php';
+require __DIR__ . '/../includes/auth.php'; require_login(); require __DIR__ . '/../includes/db.php'; require_once __DIR__ . '/../includes/pens.php';
 require_once __DIR__ . '/../includes/notifications.php';
 notifications_ensure_schema($pdo);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit('Method not allowed.'); }
 verify_csrf();
 $pigId = (int) ($_POST['pig_id'] ?? 0);
-$pigStatement = $pdo->prepare('SELECT tag_number, category, weight, pen_number FROM pigs WHERE pig_id = :id');
+$pigStatement = $pdo->prepare(
+    'SELECT pig.tag_number, pig.category, pig.weight, pen.pen_name, pen.pen_label
+     FROM pigs pig
+     LEFT JOIN pens pen ON pen.pen_id = pig.pen_id
+     WHERE pig.pig_id = :id'
+);
 $pigStatement->execute(['id' => $pigId]);
 $pig = $pigStatement->fetch();
 try {
@@ -18,7 +23,10 @@ try {
             $pdo,
             'pig_dead',
             $animalLabel . ' marked dead',
-            $pig['tag_number'] . ' · ' . ucfirst($pig['category']) . ' · ' . number_format((float) $pig['weight'], 2) . ' kg · ' . ($pig['pen_number'] ?: 'No pen'),
+            $pig['tag_number'] . ' · ' . ucfirst($pig['category']) . ' · ' . number_format((float) $pig['weight'], 2) . ' kg · ' . pen_display_name(
+                $pig['pen_name'] === null ? null : (string) $pig['pen_name'],
+                $pig['pen_label'] === null ? null : (string) $pig['pen_label']
+            ),
             'heart-crack',
             'danger',
             'pigs/edit.php?id=' . $pigId

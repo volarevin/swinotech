@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php if ($error): ?>
                     <div class="alert alert-danger" role="alert" aria-live="polite"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
                 <?php endif; ?>
-                <form method="post" action="<?= htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES, 'UTF-8') ?>">
+                <form method="post" action="<?= htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES, 'UTF-8') ?>" data-login-form>
                     <div class="mb-3">
                         <label class="form-label fw-semibold" for="username">Username</label>
                         <input class="form-control form-control-lg" type="text" id="username" name="username"
@@ -91,7 +91,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <input class="form-control form-control-lg" type="password" id="password" name="password"
                                autocomplete="current-password" enterkeyhint="done" required>
                     </div>
-                    <button class="btn btn-primary btn-lg w-100" type="submit">Sign in <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+                    <button class="btn btn-primary btn-lg w-100" type="submit" data-login-submit>
+                        <span data-login-submit-label>Sign in</span>
+                        <span data-login-submit-icon aria-hidden="true"><i data-lucide="arrow-right"></i></span>
+                        <span class="login-submit-loading" data-login-submit-loading hidden>
+                            <progress class="submit-loading-spinner" aria-label="Signing in..."></progress>
+                            <span aria-hidden="true">Signing in...</span>
+                        </span>
+                    </button>
+                    <span class="visually-hidden" data-login-submit-status role="status" aria-live="polite"></span>
                 </form>
                 <p class="section-note text-center mt-4 mb-0">SwinoTech farm operations portal</p>
             </div>

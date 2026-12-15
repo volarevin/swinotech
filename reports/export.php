@@ -3,6 +3,7 @@ require __DIR__ . '/../includes/auth.php';
 require_role('admin');
 require __DIR__ . '/../includes/db.php';
 require __DIR__ . '/../includes/report-filters.php';
+require_once __DIR__ . '/../includes/pens.php';
 
 $type = $_GET['type'] ?? 'sales';
 if (!is_string($type)) {
@@ -38,7 +39,17 @@ $reports = [
     'herd' => [
         'filename' => 'herd-inventory',
         'headers' => ['Tag number', 'Category', 'Weight (kg)', 'Pen', 'Status', 'Date of birth', 'Date added'],
-        'query' => "SELECT tag_number, category, weight, COALESCE(pen_number, ''), status, birth_date, date_added FROM pigs",
+        'query' => "SELECT pigs.tag_number, pigs.category, pigs.weight,
+                    CONCAT(
+                        CASE
+                            WHEN pens.pen_name REGEXP '^[0-9]+$' THEN CONCAT('Pen ', pens.pen_name)
+                            WHEN pens.pen_name REGEXP '^Pen +[0-9]+$' THEN CONCAT('Pen ', TRIM(SUBSTRING(pens.pen_name, LOCATE(' ', pens.pen_name) + 1)))
+                            ELSE COALESCE(pens.pen_name, '')
+                        END,
+                        CASE WHEN COALESCE(pens.pen_label, '') <> '' THEN CONCAT(' · ', pens.pen_label) ELSE '' END
+                    ),
+                    pigs.status, pigs.birth_date, pigs.date_added
+                    FROM pigs LEFT JOIN pens ON pens.pen_id = pigs.pen_id",
         'date_column' => 'date_added',
         'order' => ' ORDER BY category, tag_number',
     ],
@@ -63,6 +74,11 @@ $reports = [
         'date_column' => 'recorded_at',
         'order' => ' ORDER BY recorded_at ASC, log_id ASC',
     ],
+    'pens' => [
+        'filename' => 'pen-capacity-summary',
+        'headers' => ['Metric', 'Value'],
+        'rows' => [],
+    ],
 ];
 
 if ($type !== 'all' && !isset($reports[$type])) {
@@ -70,7 +86,28 @@ if ($type !== 'all' && !isset($reports[$type])) {
     exit('Unknown report type.');
 }
 
+$penStats = null;
+if ($type === 'pens' || $type === 'all') {
+    $penStats = pen_capacity_stats($pdo);
+    $reports['pens']['rows'] = [
+        ['Active pens', $penStats['active_pens']],
+        ['Archived pens', $penStats['archived_pens']],
+        ['Available pens', $penStats['available_pens']],
+        ['Almost full pens', $penStats['almost_full']],
+        ['Full pens', $penStats['full']],
+        ['Occupied spaces', $penStats['occupied']],
+        ['Total capacity', $penStats['capacity']],
+        ['Available spaces', $penStats['available_spaces']],
+        ['Capacity utilization (%)', number_format($penStats['occupancy_percent'], 1, '.', '')],
+        ['Unassigned active pigs', $penStats['unassigned_pigs']],
+    ];
+}
+
 $fetchReport = static function (array $report, array $dateRange, ?array $periodRange = null) use ($pdo): array {
+    if (isset($report['rows'])) {
+        return $report['rows'];
+    }
+
     $filters = report_filter_sql($report['date_column'], $dateRange, $periodRange);
     $statement = $pdo->prepare($report['query'] . $filters['sql'] . $report['order']);
     $statement->execute($filters['parameters']);
@@ -98,6 +135,7 @@ if ($type === 'all') {
         ['report' => $reports['sales'], 'filename' => 'sales-summary-revenue-trend', 'date_range' => $allDateRanges['sales_trend']],
         ['report' => $reports['sales'], 'filename' => 'sales-summary-sales-detail', 'date_range' => $allDateRanges['sales_detail']],
         ['report' => $reports['breeding'], 'filename' => $reports['breeding']['filename'], 'date_range' => $dateRange],
+        ['report' => $reports['pens'], 'filename' => $reports['pens']['filename'], 'date_range' => $dateRange],
         [
             'report' => $reports['environment'],
             'filename' => $reports['environment']['filename'],

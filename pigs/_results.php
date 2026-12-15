@@ -5,13 +5,13 @@ require_login(); ?>
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Tag</th>
-                    <th>Category</th>
-                    <th>Weight</th>
-                    <th>Pen</th>
-                    <th>Status</th>
-                    <th>Date of birth</th>
-                    <th>Date added</th>
+                    <th scope="col">Tag</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Weight</th>
+                    <th scope="col">Pen</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Date of birth</th>
+                    <th scope="col">Date added</th>
                     <th scope="col" class="text-center">Actions</th>
                 </tr>
             </thead>
@@ -20,7 +20,7 @@ require_login(); ?>
                         <td class="fw-bold"><?= e($pig['tag_number']) ?></td>
                         <td><?= e(ucfirst($pig['category'])) ?></td>
                         <td><?= e($pig['weight']) ?> kg</td>
-                        <td><?= e($pig['pen_number'] ?: '—') ?></td>
+                        <td><?= e(pen_display_name($pig['pen_name'] === null ? null : (string) $pig['pen_name'], $pig['pen_label'] === null ? null : (string) $pig['pen_label'])) ?></td>
                         <td><span
                                 class="chip chip-<?= $pig['status'] === 'active' ? 'success' : ($pig['status'] === 'dead' ? 'danger' : 'neutral') ?>"><?= e(ucfirst($pig['status'])) ?></span>
                         </td>
@@ -76,7 +76,7 @@ require_login(); ?>
             </tbody>
         </table>
     </div>
-    <nav class="table-pagination" aria-label="Pig inventory pages" data-table-page-controls hidden>
+    <nav class="table-pagination pig-inventory-pagination" aria-label="Pig inventory pages" data-table-page-controls hidden>
         <button class="btn btn-sm btn-outline-secondary table-page-button" type="button" data-table-page-step="-1" aria-controls="pig-results-table" aria-label="Previous pigs" disabled>
             <i data-lucide="chevron-left" aria-hidden="true"></i><span>Previous</span>
         </button>

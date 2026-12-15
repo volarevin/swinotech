@@ -2,11 +2,18 @@
 require __DIR__ . '/../includes/auth.php';
 require_login();
 require __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/pens.php';
 require_once __DIR__ . '/../includes/notifications.php';
 notifications_ensure_schema($pdo);
 
 $id = (int) ($_GET['id'] ?? $_POST['sow_record_id'] ?? 0);
-$statement = $pdo->prepare('SELECT s.*, p.tag_number, p.pen_number FROM sow_records s JOIN pigs p ON p.pig_id = s.pig_id WHERE s.sow_record_id = :id');
+$statement = $pdo->prepare(
+    'SELECT s.*, p.tag_number, p.pen_id, pen.pen_name, pen.pen_label
+     FROM sow_records s
+     JOIN pigs p ON p.pig_id = s.pig_id
+     LEFT JOIN pens pen ON pen.pen_id = p.pen_id
+     WHERE s.sow_record_id = :id'
+);
 $statement->execute(['id' => $id]);
 $record = $statement->fetch();
 if (!$record) {
@@ -14,26 +21,23 @@ if (!$record) {
     exit('Record not found.');
 }
 
-$defaultPen = preg_replace('/^pen[\s-]*/i', '', (string) ($record['pen_number'] ?? ''));
+$sowPenSummary = $record['pen_id'] === null ? null : pen_summary($pdo, (int) $record['pen_id']);
 $storedPigletRows = $_SESSION['farrowing_piglet_rows'] ?? null;
 unset($_SESSION['farrowing_piglet_rows']);
 $farrowingRows = [];
 if (
     is_array($storedPigletRows)
     && is_array($storedPigletRows['weights'] ?? null)
-    && is_array($storedPigletRows['pens'] ?? null)
 ) {
     $storedWeights = array_values($storedPigletRows['weights']);
-    $storedPens = array_values($storedPigletRows['pens']);
-    $rowCount = max(1, min(100, max(count($storedWeights), count($storedPens))));
+    $rowCount = max(1, min(100, count($storedWeights)));
     for ($index = 0; $index < $rowCount; $index++) {
         $farrowingRows[] = [
             'weight' => is_scalar($storedWeights[$index] ?? null) ? (string) $storedWeights[$index] : '',
-            'pen' => is_scalar($storedPens[$index] ?? null) ? (string) $storedPens[$index] : '',
         ];
     }
 } else {
-    $farrowingRows[] = ['weight' => '', 'pen' => $defaultPen];
+    $farrowingRows[] = ['weight' => ''];
 }
 
 $pageTitle = 'Edit mating';
@@ -87,23 +91,30 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($record['status'] === 'pregnant'): ?>
 <div class="card form-card">
     <h3 class="section-title" id="farrowing-outcome-title">Record breeding outcome</h3>
-    <p class="section-note mb-3">Add one row for each piglet and enter its starting weight and pen. Tags are generated automatically. Failed cycles do not create piglet records.</p>
+    <p class="section-note mb-3">Add one row for each piglet. The whole litter is checked against pen capacity before anything is saved. Failed cycles do not create piglet records.</p>
+    <?php if ($record['pen_id'] === null): ?>
+        <div class="alert alert-warning" role="alert">Assign the sow to an active pen before recording the farrowing. Piglets must be housed in the same pen as the sow.</div>
+    <?php elseif ($sowPenSummary === null): ?>
+        <div class="alert alert-warning" role="alert">The sow's pen could not be found. Assign her to an active pen before recording the litter.</div>
+    <?php elseif (!$sowPenSummary['is_active']): ?>
+        <div class="alert alert-warning" role="alert">The sow's pen is archived and cannot receive piglets. Move her to an active pen before recording the litter.</div>
+    <?php elseif ($sowPenSummary['available_slots'] === 0): ?>
+        <div class="alert alert-warning" role="alert"><?= e($sowPenSummary['display_name']) ?> is full. Manage capacity in <a href="<?= BASE_URL ?>/pens/index.php">Pen Management</a> to continue.</div>
+    <?php else: ?>
+        <div class="alert alert-info" role="status">Current pen: <strong><?= e($sowPenSummary['display_name']) ?></strong> · <?= $sowPenSummary['occupancy'] ?>/<?= $sowPenSummary['capacity'] ?> capacity</div>
+    <?php endif; ?>
     <div class="form-stack">
         <form method="post" action="update-status.php" id="farrowed-form" aria-labelledby="farrowing-outcome-title">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="sow_record_id" value="<?= $id ?>">
             <input type="hidden" name="new_status" value="farrowed">
-            <div class="piglet-rows" id="piglet-rows" data-default-pen="<?= e($defaultPen) ?>">
+            <div class="piglet-rows" id="piglet-rows">
                 <?php foreach ($farrowingRows as $index => $piglet): $number = $index + 1; ?>
                     <fieldset class="sale-line piglet-line" data-piglet-row>
                         <legend class="visually-hidden">Piglet <?= $number ?></legend>
                         <div class="form-field">
                             <label class="form-label" for="piglet-weight-<?= $number ?>">Starting weight (kg)</label>
                             <input class="form-control" id="piglet-weight-<?= $number ?>" type="number" name="piglet_weight[]" min=".01" max="99999999.99" step=".01" required value="<?= e($piglet['weight']) ?>">
-                        </div>
-                        <div class="form-field">
-                            <label class="form-label" for="piglet-pen-<?= $number ?>">Pen number</label>
-                            <input class="form-control" id="piglet-pen-<?= $number ?>" type="number" name="pen_number[]" min="1" step="1" required value="<?= e($piglet['pen']) ?>">
                         </div>
                         <button class="btn btn-light remove-line remove-piglet" type="button" aria-label="Remove piglet <?= $number ?>">Remove</button>
                     </fieldset>
@@ -140,8 +151,6 @@ require __DIR__ . '/../includes/header.php';
             row.querySelector('legend').textContent = `Piglet ${number}`;
             row.querySelector('label[for^="piglet-weight-"]').htmlFor = `piglet-weight-${number}`;
             row.querySelector('input[name="piglet_weight[]"]').id = `piglet-weight-${number}`;
-            row.querySelector('label[for^="piglet-pen-"]').htmlFor = `piglet-pen-${number}`;
-            row.querySelector('input[name="pen_number[]"]').id = `piglet-pen-${number}`;
             const removeButton = row.querySelector('.remove-piglet');
             removeButton.setAttribute('aria-label', `Remove piglet ${number}`);
             removeButton.disabled = pigletRows.length === 1;
@@ -153,7 +162,6 @@ require __DIR__ . '/../includes/header.php';
     addButton.addEventListener('click', () => {
         const row = rows.querySelector('[data-piglet-row]').cloneNode(true);
         row.querySelector('input[name="piglet_weight[]"]').value = '';
-        row.querySelector('input[name="pen_number[]"]').value = rows.dataset.defaultPen;
         rows.appendChild(row);
         updateRows();
     });

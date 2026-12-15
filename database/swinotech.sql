@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Generation Time: Dec 14, 2026 at 11:41 AM
+-- Generation Time: Dec 14, 2026 at 04:45 PM
 -- Server version: 8.4.3
 -- PHP Version: 8.3.30
 
@@ -251,7 +251,90 @@ INSERT INTO `audit_logs` (`log_id`, `user_id`, `action_description`, `before_val
 (221, 1, 'Updated pig S-002', 'Tag: B-002; Category: boar; Weight: 195.00 kg; Pen: Pen 2; Status: sold', 'Tag: S-002; Category: sow; Weight: 195.00 kg; Pen: Pen 2; Status: sold', '2026-12-13 04:17:13'),
 (222, 1, 'Recorded mating for sow S-007 (due 2027-04-06)', NULL, NULL, '2026-12-13 04:19:18'),
 (223, 1, 'Logged in', NULL, NULL, '2026-12-13 04:45:00'),
-(224, 1, 'Logged in', NULL, NULL, '2026-12-13 05:22:16');
+(224, 1, 'Logged in', NULL, NULL, '2026-12-13 05:22:16'),
+(225, 1, 'Logged in', NULL, NULL, '2026-12-14 12:14:51'),
+(226, 1, 'Updated sow record #914 for S-062', 'Mating: 2026-09-24; Expected: 2027-01-16', 'Mating: 2026-08-27; Expected: 2026-12-19', '2026-12-14 12:17:04'),
+(227, 1, 'Deleted user staff', 'Username: staff; Role: staff', NULL, '2026-12-14 12:18:44'),
+(228, 1, 'Created user admin61 (staff)', NULL, 'Username: admin61; Role: Staff', '2026-12-14 12:19:28'),
+(229, 1, 'Logged in', NULL, NULL, '2026-12-14 13:03:29'),
+(230, 1, 'Deleted user admin61', 'Username: admin61; Role: staff', NULL, '2026-12-14 13:03:38'),
+(231, 1, 'Logged in', NULL, NULL, '2026-12-14 13:27:11'),
+(232, 1, 'Updated pen Pen 1', 'Name: Pen 1; Capacity: 10', 'Name: Pen 1; Capacity: 10', '2026-12-14 13:35:43'),
+(233, 1, 'Transferred 1 pig from Pen 15 to Pen 1', NULL, 'F-056', '2026-12-14 13:36:49'),
+(234, 1, 'Archived pen Pen 19', NULL, 'Archived', '2026-12-14 13:36:59'),
+(235, 1, 'Transferred 1 pig from Pen 14 to Pen 1', NULL, 'B-055', '2026-12-14 13:52:34'),
+(236, 1, 'Transferred 1 pig from Pen 2 to Pen 1', NULL, 'B-034', '2026-12-14 13:52:44'),
+(237, 1, 'Transferred 1 pig from Pen 7 to Pen 11', NULL, 'S-007', '2026-12-14 13:53:13'),
+(238, 1, 'Archived pen Pen 7', NULL, 'Archived', '2026-12-14 13:55:09'),
+(239, 1, 'Archived pen Pen 26', NULL, 'Archived', '2026-12-14 13:55:41'),
+(240, 1, 'Permanently deleted archived pen Pen 7', 'Archived pen', 'Transfer history preserved with saved pen names; inactive pig assignments cleared', '2026-12-14 14:09:19'),
+(241, 1, 'Updated pen nigga', 'Name: Pen 1; Capacity: 10', 'Name: nigga; Capacity: 10', '2026-12-14 14:17:18'),
+(242, 1, 'Updated pen Pen 1', 'Name: nigga; Capacity: 10', 'Name: Pen 1; Capacity: 10', '2026-12-14 14:17:36'),
+(243, 1, 'Deleted transfer log for pig S-007', 'From: Pen 7; To: Pen 11; Moved at: 2026-12-14 21:53:13', NULL, '2026-12-14 14:36:25'),
+(244, 1, 'Transferred 1 pig from Pen 25 to Pen 10', NULL, 'S-064', '2026-12-14 14:36:40'),
+(245, 1, 'Updated pig P-065', 'Tag: P-065; Category: piglet; Weight: 1.50 kg; Pen: Pen 1; Status: active', 'Tag: P-065; Category: piglet; Weight: 1.50 kg; Pen: Pen 10; Status: active', '2026-12-14 14:44:20'),
+(246, 1, 'Archived Pen 18', NULL, 'Archived', '2026-12-14 14:49:31'),
+(247, 1, 'Archived Pen 14', NULL, 'Archived', '2026-12-14 14:49:36'),
+(248, 1, 'Archived Pen 16', NULL, 'Archived', '2026-12-14 14:49:41'),
+(249, 1, 'Archived Pen 5', NULL, 'Archived', '2026-12-14 14:49:46'),
+(250, 1, 'Archived Pen 4', NULL, 'Archived', '2026-12-14 14:50:12'),
+(251, 1, 'Archived Pen 15', NULL, 'Archived', '2026-12-14 14:50:20'),
+(252, 1, 'Archived Pen 17', NULL, 'Archived', '2026-12-14 14:50:25'),
+(253, 1, 'Archived Pen 25', NULL, 'Archived', '2026-12-14 14:50:33'),
+(254, 1, 'Permanently deleted archived Pen 4', 'Archived pen', 'Transfer history preserved with saved pen names; inactive pig assignments cleared', '2026-12-14 14:52:20'),
+(255, 1, 'Updated Pen 2', 'Name: Pen 2; Capacity: 10', 'Name: Pen 2; Capacity: 12', '2026-12-14 14:52:44'),
+(256, 1, 'Updated Pen 4', 'Name: Pen 6; Capacity: 10', 'Name: Pen 4; Capacity: 10', '2026-12-14 14:58:10'),
+(257, 1, 'Updated Pen 5', 'Name: Pen 8; Capacity: 10', 'Name: Pen 5; Capacity: 10', '2026-12-14 14:58:15'),
+(258, 1, 'Updated Pen 6', 'Name: Pen 9; Capacity: 10', 'Name: Pen 6; Capacity: 10', '2026-12-14 14:58:25'),
+(259, 1, 'Updated Pen 7', 'Name: Pen 10; Capacity: 10', 'Name: Pen 7; Capacity: 10', '2026-12-14 14:58:29'),
+(260, 1, 'Updated Pen 8', 'Name: Pen 11; Capacity: 10', 'Name: Pen 8; Capacity: 10', '2026-12-14 14:58:34'),
+(261, 1, 'Updated Pen 9', 'Name: Pen 12; Capacity: 10', 'Name: Pen 9; Capacity: 10', '2026-12-14 14:58:40'),
+(262, 1, 'Updated Pen 10', 'Name: Pen 13; Capacity: 10', 'Name: Pen 10; Capacity: 10', '2026-12-14 14:58:46'),
+(263, 1, 'Transferred 2 pigs from Pen 20 to Pen 3', NULL, 'P-058, P-059', '2026-12-14 14:58:59'),
+(264, 1, 'Transferred 1 pig from Pen 21 to Pen 2', NULL, 'S-060', '2026-12-14 14:59:11'),
+(265, 1, 'Transferred 1 pig from Pen 22 to Pen 2', NULL, 'B-061', '2026-12-14 14:59:18'),
+(266, 1, 'Logged out', NULL, NULL, '2026-12-14 15:05:20'),
+(267, 3, 'Logged in', NULL, NULL, '2026-12-14 15:05:23'),
+(268, 3, 'Logged out', NULL, NULL, '2026-12-14 15:10:12'),
+(269, 1, 'Logged in', NULL, NULL, '2026-12-14 15:10:14'),
+(270, 1, 'Updated Pen 1 · Boars', 'Name: Pen 1; Capacity: 10', 'Name: Pen 1 · Boars; Capacity: 10', '2026-12-14 15:19:55'),
+(271, 1, 'Updated Pen 2 · Boars', 'Name: Pen 2; Capacity: 12', 'Name: Pen 2 · Boars; Capacity: 12', '2026-12-14 15:20:22'),
+(272, 1, 'Updated Pen 3 · Fatteners', 'Name: Pen 3; Capacity: 10', 'Name: Pen 3 · Fatteners; Capacity: 10', '2026-12-14 15:20:35'),
+(273, 1, 'Transferred 1 pig from Pen 1 · Boars to Pen 3 · Fatteners', NULL, 'F-056', '2026-12-14 15:20:55'),
+(274, 1, 'Transferred 2 pigs from Pen 7 to Pen 3 · Fatteners', NULL, 'F-015, F-016', '2026-12-14 15:21:05'),
+(275, 1, 'Logged out', NULL, NULL, '2026-12-14 15:21:40'),
+(276, 3, 'Logged in', NULL, NULL, '2026-12-14 15:21:44'),
+(277, 3, 'Transferred 1 pig from Pen 3 · Fatteners to Pen 2 · Boars', NULL, 'B-003', '2026-12-14 15:22:04'),
+(278, 3, 'Updated pig S-060', 'Tag: S-060; Category: sow; Weight: 172.00 kg; Pen: Pen 2 · Boars; Status: active', 'Tag: S-060; Category: sow; Weight: 172.00 kg; Pen: Pen 3 · Fatteners; Status: active', '2026-12-14 15:22:30'),
+(279, 3, 'Logged out', NULL, NULL, '2026-12-14 15:22:35'),
+(280, 1, 'Logged in', NULL, NULL, '2026-12-14 15:22:41'),
+(281, 1, 'Updated Pen 4 · Sows', 'Name: Pen 4; Capacity: 10', 'Name: Pen 4 · Sows; Capacity: 10', '2026-12-14 15:23:22'),
+(282, 1, 'Transferred 1 pig from Pen 24 to Pen 4 · Sows', NULL, 'S-063', '2026-12-14 15:23:30'),
+(283, 1, 'Archived Pen 20', NULL, 'Archived', '2026-12-14 15:23:42'),
+(284, 1, 'Archived Pen 21', NULL, 'Archived', '2026-12-14 15:23:49'),
+(285, 1, 'Archived Pen 22', NULL, 'Archived', '2026-12-14 15:23:53'),
+(286, 1, 'Archived Pen 24', NULL, 'Archived', '2026-12-14 15:23:58'),
+(287, 1, 'Transferred 1 pig from Pen 3 · Fatteners to Pen 4 · Sows', NULL, 'S-060', '2026-12-14 15:24:23'),
+(288, 1, 'Transferred 2 pigs from Pen 1 · Boars to Pen 2 · Boars', NULL, 'B-034, B-055', '2026-12-14 15:27:30'),
+(289, 1, 'Updated Pen 4 · Pig Family 1', 'Name: Pen 4 · Sows; Capacity: 10', 'Name: Pen 4 · Pig Family 1; Capacity: 10', '2026-12-14 15:28:06'),
+(290, 1, 'Updated Pen 4 · Sows', 'Name: Pen 4 · Pig Family 1; Capacity: 10', 'Name: Pen 4 · Sows; Capacity: 10', '2026-12-14 15:33:24'),
+(291, 1, 'Updated Pen 5 · Pig Family 1', 'Name: Pen 5; Capacity: 10', 'Name: Pen 5 · Pig Family 1; Capacity: 10', '2026-12-14 15:33:31'),
+(292, 1, 'Transferred 3 pigs from Pen 5 · Pig Family 1 to Pen 3 · Fatteners', NULL, 'F-008, F-009, F-010', '2026-12-14 15:33:39'),
+(293, 1, 'Transferred 1 pig from Pen 4 · Sows to Pen 5 · Pig Family 1', NULL, 'S-060', '2026-12-14 15:33:53'),
+(294, 1, 'Updated Pen 6 · Fatteners 2', 'Name: Pen 6; Capacity: 10', 'Name: Pen 6 · Fatteners 2; Capacity: 10', '2026-12-14 15:34:08'),
+(295, 1, 'Reactivated Pen 20', NULL, 'Active', '2026-12-14 15:44:11'),
+(296, 1, 'Archived Pen 20', NULL, 'Archived', '2026-12-14 15:44:17'),
+(297, 1, 'Transferred 2 pigs from Pen 8 to Pen 5 · Pig Family 1', NULL, 'P-040, P-041', '2026-12-14 15:44:57'),
+(298, 1, 'Marked sow record #917 as failed', 'Status: pregnant; Piglets: 0', 'Status: failed; Piglets: 0', '2026-12-14 15:50:14'),
+(299, 1, 'Permanently deleted archived Pen 20', 'Archived pen', 'Transfer history preserved with saved pen names; inactive pig assignments cleared', '2026-12-14 16:12:51'),
+(300, 1, 'Permanently deleted archived Pen 21', 'Archived pen', 'Transfer history preserved with saved pen names; inactive pig assignments cleared', '2026-12-14 16:12:56'),
+(301, 1, 'Permanently deleted archived Pen 22', 'Archived pen', 'Transfer history preserved with saved pen names; inactive pig assignments cleared', '2026-12-14 16:13:01'),
+(302, 1, 'Logged out', NULL, NULL, '2026-12-14 16:20:07'),
+(303, 3, 'Logged in', NULL, NULL, '2026-12-14 16:20:09'),
+(304, 3, 'Logged out', NULL, NULL, '2026-12-14 16:21:25'),
+(305, 1, 'Logged in', NULL, NULL, '2026-12-14 16:21:30'),
+(306, 1, 'Logged out', NULL, NULL, '2026-12-14 16:23:57'),
+(307, 1, 'Logged in', NULL, NULL, '2026-12-14 16:23:59');
 
 -- --------------------------------------------------------
 
@@ -293,6 +376,18 @@ CREATE TABLE `farm_profile` (
 
 INSERT INTO `farm_profile` (`profile_id`, `farm_name`, `owner_name`, `location`, `heat_threshold`, `due_soon_days`) VALUES
 (1, 'JUN\'S PIGGERY', 'ROGELIO', 'Batangas, Philippines', 32.00, 7);
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `login_attempts`
+--
+
+CREATE TABLE `login_attempts` (
+  `throttle_key` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `failed_attempts` tinyint UNSIGNED NOT NULL DEFAULT '0',
+  `last_failed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -500,7 +595,99 @@ INSERT INTO `notifications` (`notification_id`, `user_id`, `event_type`, `title`
 (162, 3, 'pig_updated', 'Sow record updated', 'S-002 · Sow · 195.00 kg · Pen 2', 'heart-pulse', 'brand', 'pigs/edit.php?id=102', '2026-12-13 04:17:13', NULL),
 (163, 1, 'sow_added', 'Pregnancy recorded', 'S-007 · Mated Dec 13, 2026 · Due Apr 6, 2027', 'heart-pulse', 'success', 'sows/edit.php?id=918', '2026-12-13 04:19:18', NULL),
 (164, 2, 'sow_added', 'Pregnancy recorded', 'S-007 · Mated Dec 13, 2026 · Due Apr 6, 2027', 'heart-pulse', 'success', 'sows/edit.php?id=918', '2026-12-13 04:19:18', NULL),
-(165, 3, 'sow_added', 'Pregnancy recorded', 'S-007 · Mated Dec 13, 2026 · Due Apr 6, 2027', 'heart-pulse', 'success', 'sows/edit.php?id=918', '2026-12-13 04:19:18', NULL);
+(165, 3, 'sow_added', 'Pregnancy recorded', 'S-007 · Mated Dec 13, 2026 · Due Apr 6, 2027', 'heart-pulse', 'success', 'sows/edit.php?id=918', '2026-12-13 04:19:18', NULL),
+(166, 1, 'sow_updated', 'Sow breeding record updated', 'S-062 · Mated Aug 27, 2026 · Due Dec 19, 2026', 'calendar-days', 'brand', 'sows/edit.php?id=914', '2026-12-14 12:17:04', NULL),
+(167, 2, 'sow_updated', 'Sow breeding record updated', 'S-062 · Mated Aug 27, 2026 · Due Dec 19, 2026', 'calendar-days', 'brand', 'sows/edit.php?id=914', '2026-12-14 12:17:04', NULL),
+(168, 3, 'sow_updated', 'Sow breeding record updated', 'S-062 · Mated Aug 27, 2026 · Due Dec 19, 2026', 'calendar-days', 'brand', 'sows/edit.php?id=914', '2026-12-14 12:17:04', NULL),
+(169, 1, 'pig_updated', 'Pig record updated', 'P-065 · Piglet · 1.50 kg · Pen 10', 'piggy-bank', 'brand', 'pigs/edit.php?id=166', '2026-12-14 14:44:20', NULL),
+(170, 3, 'pig_updated', 'Pig record updated', 'P-065 · Piglet · 1.50 kg · Pen 10', 'piggy-bank', 'brand', 'pigs/edit.php?id=166', '2026-12-14 14:44:20', NULL),
+(171, 1, 'pig_updated', 'Sow record updated', 'S-060 · Sow · 172.00 kg · Pen 3 · Fatteners', 'heart-pulse', 'brand', 'pigs/edit.php?id=160', '2026-12-14 15:22:30', NULL),
+(172, 3, 'pig_updated', 'Sow record updated', 'S-060 · Sow · 172.00 kg · Pen 3 · Fatteners', 'heart-pulse', 'brand', 'pigs/edit.php?id=160', '2026-12-14 15:22:30', NULL),
+(173, 1, 'sow_failed', 'Sow breeding cycle failed', 'S-031 · Breeding record marked failed', 'triangle-alert', 'warning', 'sows/edit.php?id=917', '2026-12-14 15:50:14', NULL),
+(174, 3, 'sow_failed', 'Sow breeding cycle failed', 'S-031 · Breeding record marked failed', 'triangle-alert', 'warning', 'sows/edit.php?id=917', '2026-12-14 15:50:14', NULL);
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `pens`
+--
+
+CREATE TABLE `pens` (
+  `pen_id` int UNSIGNED NOT NULL,
+  `pen_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `pen_label` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `capacity` int UNSIGNED NOT NULL,
+  `is_active` tinyint UNSIGNED NOT NULL DEFAULT '1',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `pens`
+--
+
+INSERT INTO `pens` (`pen_id`, `pen_name`, `pen_label`, `capacity`, `is_active`, `created_at`, `updated_at`) VALUES
+(1, '1', 'Boars', 10, 1, '2026-12-14 13:35:01', '2026-12-14 15:19:55'),
+(2, '2', 'Boars', 12, 1, '2026-12-14 13:35:01', '2026-12-14 15:20:22'),
+(3, '3', 'Fatteners', 10, 1, '2026-12-14 13:35:01', '2026-12-14 15:20:35'),
+(6, '4', 'Sows', 10, 1, '2026-12-14 13:35:01', '2026-12-14 15:33:24'),
+(8, '5', 'Pig Family 1', 10, 1, '2026-12-14 13:35:01', '2026-12-14 15:33:31'),
+(9, '6', 'Fatteners 2', 10, 1, '2026-12-14 13:35:01', '2026-12-14 15:34:08'),
+(10, '7', '', 10, 1, '2026-12-14 13:35:01', '2026-12-14 14:58:29'),
+(11, '8', '', 10, 1, '2026-12-14 13:35:01', '2026-12-14 14:58:34'),
+(12, '9', '', 10, 1, '2026-12-14 13:35:01', '2026-12-14 14:58:40'),
+(13, '10', '', 10, 1, '2026-12-14 13:35:01', '2026-12-14 14:58:46'),
+(23, '23', '', 10, 1, '2026-12-14 13:35:01', '2026-12-14 14:49:24'),
+(24, '24', '', 10, 0, '2026-12-14 13:35:01', '2026-12-14 15:23:58');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `pen_transfers`
+--
+
+CREATE TABLE `pen_transfers` (
+  `transfer_id` int UNSIGNED NOT NULL,
+  `pig_id` int UNSIGNED DEFAULT NULL,
+  `pig_tag_number` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `from_pen_id` int UNSIGNED DEFAULT NULL,
+  `from_pen_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `from_pen_label` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `to_pen_id` int UNSIGNED DEFAULT NULL,
+  `to_pen_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `to_pen_label` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `moved_by` int UNSIGNED DEFAULT NULL,
+  `moved_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `pen_transfers`
+--
+
+INSERT INTO `pen_transfers` (`transfer_id`, `pig_id`, `pig_tag_number`, `from_pen_id`, `from_pen_name`, `from_pen_label`, `to_pen_id`, `to_pen_name`, `to_pen_label`, `moved_by`, `moved_at`) VALUES
+(1, 156, 'F-056', NULL, '15', NULL, 1, '1', NULL, 1, '2026-12-14 13:36:49'),
+(2, 155, 'B-055', NULL, '14', NULL, 1, '1', NULL, 1, '2026-12-14 13:52:34'),
+(3, 134, 'B-034', 2, '2', NULL, 1, '1', NULL, 1, '2026-12-14 13:52:44'),
+(5, 164, 'S-064', NULL, '25', NULL, 10, '10', NULL, 1, '2026-12-14 14:36:40'),
+(6, 158, 'P-058', NULL, '20', NULL, 3, '3', NULL, 1, '2026-12-14 14:58:59'),
+(7, 159, 'P-059', NULL, '20', NULL, 3, '3', NULL, 1, '2026-12-14 14:58:59'),
+(8, 160, 'S-060', NULL, '21', NULL, 2, '2', NULL, 1, '2026-12-14 14:59:11'),
+(9, 161, 'B-061', NULL, '22', NULL, 2, '2', NULL, 1, '2026-12-14 14:59:18'),
+(10, 156, 'F-056', 1, '1', 'Boars', 3, '3', 'Fatteners', 1, '2026-12-14 15:20:55'),
+(11, 115, 'F-015', 10, '7', '', 3, '3', 'Fatteners', 1, '2026-12-14 15:21:05'),
+(12, 116, 'F-016', 10, '7', '', 3, '3', 'Fatteners', 1, '2026-12-14 15:21:05'),
+(13, 103, 'B-003', 3, '3', 'Fatteners', 2, '2', 'Boars', 3, '2026-12-14 15:22:04'),
+(14, 160, 'S-060', 2, '2', 'Boars', 3, '3', 'Fatteners', 3, '2026-12-14 15:22:30'),
+(15, 163, 'S-063', 24, '24', '', 6, '4', 'Sows', 1, '2026-12-14 15:23:30'),
+(16, 160, 'S-060', 3, '3', 'Fatteners', 6, '4', 'Sows', 1, '2026-12-14 15:24:23'),
+(17, 134, 'B-034', 1, '1', 'Boars', 2, '2', 'Boars', 1, '2026-12-14 15:27:30'),
+(18, 155, 'B-055', 1, '1', 'Boars', 2, '2', 'Boars', 1, '2026-12-14 15:27:30'),
+(19, 108, 'F-008', 8, '5', 'Pig Family 1', 3, '3', 'Fatteners', 1, '2026-12-14 15:33:39'),
+(20, 109, 'F-009', 8, '5', 'Pig Family 1', 3, '3', 'Fatteners', 1, '2026-12-14 15:33:39'),
+(21, 110, 'F-010', 8, '5', 'Pig Family 1', 3, '3', 'Fatteners', 1, '2026-12-14 15:33:39'),
+(22, 160, 'S-060', 6, '4', 'Sows', 8, '5', 'Pig Family 1', 1, '2026-12-14 15:33:53'),
+(23, 140, 'P-040', 11, '8', '', 8, '5', 'Pig Family 1', 1, '2026-12-14 15:44:57'),
+(24, 141, 'P-041', 11, '8', '', 8, '5', 'Pig Family 1', 1, '2026-12-14 15:44:57');
 
 -- --------------------------------------------------------
 
@@ -514,7 +701,7 @@ CREATE TABLE `pigs` (
   `tag_sequence` int UNSIGNED NOT NULL,
   `category` enum('boar','fattener','sow','piglet') COLLATE utf8mb4_unicode_ci NOT NULL,
   `weight` decimal(10,2) NOT NULL,
-  `pen_number` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `pen_id` int UNSIGNED DEFAULT NULL,
   `status` enum('active','sold','dead') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'active',
   `date_added` date NOT NULL DEFAULT (curdate()),
   `birth_date` date DEFAULT NULL
@@ -524,72 +711,72 @@ CREATE TABLE `pigs` (
 -- Dumping data for table `pigs`
 --
 
-INSERT INTO `pigs` (`pig_id`, `tag_number`, `tag_sequence`, `category`, `weight`, `pen_number`, `status`, `date_added`, `birth_date`) VALUES
-(101, 'S-001', 1, 'sow', 184.00, 'Pen 1', 'sold', '2026-06-03', NULL),
-(102, 'S-002', 2, 'sow', 195.00, 'Pen 2', 'sold', '2026-06-04', NULL),
-(103, 'B-003', 3, 'boar', 206.00, 'Pen 3', 'active', '2026-06-05', NULL),
-(104, 'F-004', 4, 'fattener', 96.00, 'Pen 4', 'sold', '2026-06-06', NULL),
-(105, 'F-005', 5, 'fattener', 99.00, 'Pen 5', 'sold', '2026-06-07', NULL),
-(106, 'S-006', 6, 'sow', 18.00, 'Pen 6', 'active', '2026-06-08', NULL),
-(107, 'S-007', 7, 'sow', 21.00, 'Pen 7', 'active', '2026-06-09', NULL),
-(108, 'F-008', 8, 'fattener', 140.00, 'Pen 8', 'active', '2026-06-10', NULL),
-(109, 'F-009', 9, 'fattener', 142.00, 'Pen 8', 'active', '2026-06-11', NULL),
-(110, 'F-010', 10, 'fattener', 145.00, 'Pen 8', 'active', '2026-06-12', NULL),
-(111, 'F-011', 11, 'fattener', 101.00, 'Pen 9', 'sold', '2026-06-13', NULL),
-(112, 'F-012', 12, 'fattener', 104.00, 'Pen 9', 'active', '2026-06-14', NULL),
-(113, 'F-013', 13, 'fattener', 107.00, 'Pen 9', 'active', '2026-06-15', NULL),
-(114, 'F-014', 14, 'fattener', 109.00, 'Pen 9', 'active', '2026-06-16', NULL),
-(115, 'F-015', 15, 'fattener', 112.00, 'Pen 10', 'active', '2026-06-17', NULL),
-(116, 'F-016', 16, 'fattener', 115.00, 'Pen 10', 'active', '2026-06-18', NULL),
-(117, 'S-017', 17, 'sow', 19.00, 'Pen 11', 'active', '2026-06-19', NULL),
-(118, 'S-018', 18, 'sow', 20.00, 'Pen 11', 'dead', '2026-06-20', NULL),
-(119, 'S-019', 19, 'sow', 22.00, 'Pen 11', 'active', '2026-06-21', NULL),
-(120, 'S-020', 20, 'sow', 23.00, 'Pen 11', 'active', '2026-06-22', NULL),
-(121, 'S-021', 21, 'sow', 24.00, 'Pen 12', 'active', '2026-06-23', NULL),
-(122, 'S-022', 22, 'sow', 25.00, 'Pen 12', 'active', '2026-06-24', NULL),
-(123, 'S-023', 23, 'sow', 26.00, 'Pen 12', 'active', '2026-06-25', NULL),
-(124, 'S-024', 24, 'sow', 27.00, 'Pen 12', 'dead', '2026-06-26', NULL),
-(125, 'F-025', 25, 'fattener', 138.00, 'Pen 13', 'active', '2026-06-27', NULL),
-(126, 'F-026', 26, 'fattener', 141.00, 'Pen 13', 'dead', '2026-06-28', NULL),
-(127, 'S-027', 27, 'sow', 143.00, 'Pen 13', 'active', '2026-06-29', NULL),
-(128, 'S-028', 28, 'sow', 146.00, 'Pen 13', 'active', '2026-06-30', NULL),
-(129, 'S-029', 29, 'sow', 148.00, 'Pen 1', 'sold', '2026-07-01', NULL),
-(130, 'F-030', 30, 'fattener', 150.00, 'Pen 13', 'dead', '2026-07-02', NULL),
-(131, 'S-031', 31, 'sow', 178.00, 'Pen 1', 'active', '2026-10-28', NULL),
-(132, 'S-032', 32, 'sow', 195.00, 'Pen 1', 'active', '2026-10-28', NULL),
-(133, 'B-033', 33, 'boar', 195.00, 'Pen 2', 'active', '2026-10-29', NULL),
-(134, 'B-034', 34, 'boar', 169.00, 'Pen 2', 'active', '2026-10-29', NULL),
-(135, 'S-035', 35, 'sow', 158.02, 'Pen 1', 'active', '2026-10-29', NULL),
-(136, 'P-036', 36, 'piglet', 4.00, 'Pen 1', 'active', '2026-12-04', '2026-12-04'),
-(137, 'P-037', 37, 'piglet', 4.00, 'Pen 6', 'active', '2026-12-04', '2026-12-04'),
-(138, 'P-038', 38, 'piglet', 4.00, 'Pen 6', 'active', '2026-12-04', '2026-12-04'),
-(139, 'P-039', 39, 'piglet', 4.00, 'Pen 6', 'active', '2026-12-04', '2026-12-04'),
-(140, 'P-040', 40, 'piglet', 3.00, 'Pen 11', 'active', '2026-12-04', '2026-12-04'),
-(141, 'P-041', 41, 'piglet', 4.00, 'Pen 11', 'active', '2026-12-04', '2026-10-14'),
-(142, 'B-042', 42, 'boar', 178.00, 'Pen 1', 'dead', '2026-12-05', NULL),
-(143, 'F-043', 43, 'fattener', 102.00, 'Pen 13', 'sold', '2026-09-08', NULL),
-(144, 'F-044', 44, 'fattener', 98.00, 'Pen 13', 'sold', '2026-09-15', NULL),
-(145, 'B-045', 45, 'boar', 180.00, 'Pen 14', 'sold', '2026-09-22', NULL),
-(146, 'F-046', 46, 'fattener', 110.00, 'Pen 15', 'sold', '2026-10-01', NULL),
-(147, 'F-047', 47, 'fattener', 115.00, 'Pen 16', 'sold', '2026-10-09', NULL),
-(148, 'S-048', 48, 'sow', 150.00, 'Pen 16', 'sold', '2026-10-14', NULL),
-(149, 'F-049', 49, 'fattener', 106.00, 'Pen 17', 'sold', '2026-10-31', NULL),
-(150, 'F-050', 50, 'fattener', 112.00, 'Pen 18', 'sold', '2026-11-07', NULL),
-(151, 'B-051', 51, 'boar', 190.00, 'Pen 18', 'sold', '2026-11-14', NULL),
-(152, 'F-052', 52, 'fattener', 109.00, 'Pen 19', 'sold', '2026-11-21', NULL),
-(153, 'S-053', 53, 'sow', 162.00, 'Pen 12', 'active', '2026-09-12', NULL),
-(154, 'S-054', 54, 'sow', 151.00, 'Pen 13', 'active', '2026-10-04', NULL),
-(155, 'B-055', 55, 'boar', 190.00, 'Pen 14', 'active', '2026-10-20', NULL),
-(156, 'F-056', 56, 'fattener', 104.00, 'Pen 15', 'active', '2026-10-24', NULL),
-(157, 'F-057', 57, 'fattener', 88.00, 'Pen 16', 'dead', '2026-11-02', NULL),
-(158, 'P-058', 58, 'piglet', 16.00, 'Pen 20', 'active', '2026-11-05', '2026-11-05'),
-(159, 'P-059', 59, 'piglet', 12.50, 'Pen 20', 'active', '2026-11-15', '2026-11-15'),
-(160, 'S-060', 60, 'sow', 172.00, 'Pen 21', 'active', '2026-11-30', NULL),
-(161, 'B-061', 61, 'boar', 178.00, 'Pen 22', 'active', '2026-12-01', NULL),
-(162, 'S-062', 62, 'sow', 160.00, 'Pen 23', 'active', '2026-09-10', NULL),
-(163, 'S-063', 63, 'sow', 168.00, 'Pen 24', 'active', '2026-09-30', NULL),
-(164, 'S-064', 64, 'sow', 155.00, 'Pen 25', 'active', '2026-10-20', NULL),
-(166, 'P-065', 65, 'piglet', 1.50, 'Pen 1', 'active', '2026-12-13', '2026-10-14');
+INSERT INTO `pigs` (`pig_id`, `tag_number`, `tag_sequence`, `category`, `weight`, `pen_id`, `status`, `date_added`, `birth_date`) VALUES
+(101, 'S-001', 1, 'sow', 184.00, 1, 'sold', '2026-06-03', NULL),
+(102, 'S-002', 2, 'sow', 195.00, 2, 'sold', '2026-06-04', NULL),
+(103, 'B-003', 3, 'boar', 206.00, 2, 'active', '2026-06-05', NULL),
+(104, 'F-004', 4, 'fattener', 96.00, NULL, 'sold', '2026-06-06', NULL),
+(105, 'F-005', 5, 'fattener', 99.00, NULL, 'sold', '2026-06-07', NULL),
+(106, 'S-006', 6, 'sow', 18.00, 6, 'active', '2026-06-08', NULL),
+(107, 'S-007', 7, 'sow', 21.00, 11, 'active', '2026-06-09', NULL),
+(108, 'F-008', 8, 'fattener', 140.00, 3, 'active', '2026-06-10', NULL),
+(109, 'F-009', 9, 'fattener', 142.00, 3, 'active', '2026-06-11', NULL),
+(110, 'F-010', 10, 'fattener', 145.00, 3, 'active', '2026-06-12', NULL),
+(111, 'F-011', 11, 'fattener', 101.00, 9, 'sold', '2026-06-13', NULL),
+(112, 'F-012', 12, 'fattener', 104.00, 9, 'active', '2026-06-14', NULL),
+(113, 'F-013', 13, 'fattener', 107.00, 9, 'active', '2026-06-15', NULL),
+(114, 'F-014', 14, 'fattener', 109.00, 9, 'active', '2026-06-16', NULL),
+(115, 'F-015', 15, 'fattener', 112.00, 3, 'active', '2026-06-17', NULL),
+(116, 'F-016', 16, 'fattener', 115.00, 3, 'active', '2026-06-18', NULL),
+(117, 'S-017', 17, 'sow', 19.00, 11, 'active', '2026-06-19', NULL),
+(118, 'S-018', 18, 'sow', 20.00, 11, 'dead', '2026-06-20', NULL),
+(119, 'S-019', 19, 'sow', 22.00, 11, 'active', '2026-06-21', NULL),
+(120, 'S-020', 20, 'sow', 23.00, 11, 'active', '2026-06-22', NULL),
+(121, 'S-021', 21, 'sow', 24.00, 12, 'active', '2026-06-23', NULL),
+(122, 'S-022', 22, 'sow', 25.00, 12, 'active', '2026-06-24', NULL),
+(123, 'S-023', 23, 'sow', 26.00, 12, 'active', '2026-06-25', NULL),
+(124, 'S-024', 24, 'sow', 27.00, 12, 'dead', '2026-06-26', NULL),
+(125, 'F-025', 25, 'fattener', 138.00, 13, 'active', '2026-06-27', NULL),
+(126, 'F-026', 26, 'fattener', 141.00, 13, 'dead', '2026-06-28', NULL),
+(127, 'S-027', 27, 'sow', 143.00, 13, 'active', '2026-06-29', NULL),
+(128, 'S-028', 28, 'sow', 146.00, 13, 'active', '2026-06-30', NULL),
+(129, 'S-029', 29, 'sow', 148.00, 1, 'sold', '2026-07-01', NULL),
+(130, 'F-030', 30, 'fattener', 150.00, 13, 'dead', '2026-07-02', NULL),
+(131, 'S-031', 31, 'sow', 178.00, 1, 'active', '2026-10-28', NULL),
+(132, 'S-032', 32, 'sow', 195.00, 1, 'active', '2026-10-28', NULL),
+(133, 'B-033', 33, 'boar', 195.00, 2, 'active', '2026-10-29', NULL),
+(134, 'B-034', 34, 'boar', 169.00, 2, 'active', '2026-10-29', NULL),
+(135, 'S-035', 35, 'sow', 158.02, 1, 'active', '2026-10-29', NULL),
+(136, 'P-036', 36, 'piglet', 4.00, 1, 'active', '2026-12-04', '2026-12-04'),
+(137, 'P-037', 37, 'piglet', 4.00, 6, 'active', '2026-12-04', '2026-12-04'),
+(138, 'P-038', 38, 'piglet', 4.00, 6, 'active', '2026-12-04', '2026-12-04'),
+(139, 'P-039', 39, 'piglet', 4.00, 6, 'active', '2026-12-04', '2026-12-04'),
+(140, 'P-040', 40, 'piglet', 3.00, 8, 'active', '2026-12-04', '2026-12-04'),
+(141, 'P-041', 41, 'piglet', 4.00, 8, 'active', '2026-12-04', '2026-10-14'),
+(142, 'B-042', 42, 'boar', 178.00, 1, 'dead', '2026-12-05', NULL),
+(143, 'F-043', 43, 'fattener', 102.00, 13, 'sold', '2026-09-08', NULL),
+(144, 'F-044', 44, 'fattener', 98.00, 13, 'sold', '2026-09-15', NULL),
+(145, 'B-045', 45, 'boar', 180.00, NULL, 'sold', '2026-09-22', NULL),
+(146, 'F-046', 46, 'fattener', 110.00, NULL, 'sold', '2026-10-01', NULL),
+(147, 'F-047', 47, 'fattener', 115.00, NULL, 'sold', '2026-10-09', NULL),
+(148, 'S-048', 48, 'sow', 150.00, NULL, 'sold', '2026-10-14', NULL),
+(149, 'F-049', 49, 'fattener', 106.00, NULL, 'sold', '2026-10-31', NULL),
+(150, 'F-050', 50, 'fattener', 112.00, NULL, 'sold', '2026-11-07', NULL),
+(151, 'B-051', 51, 'boar', 190.00, NULL, 'sold', '2026-11-14', NULL),
+(152, 'F-052', 52, 'fattener', 109.00, NULL, 'sold', '2026-11-21', NULL),
+(153, 'S-053', 53, 'sow', 162.00, 12, 'active', '2026-09-12', NULL),
+(154, 'S-054', 54, 'sow', 151.00, 13, 'active', '2026-10-04', NULL),
+(155, 'B-055', 55, 'boar', 190.00, 2, 'active', '2026-10-20', NULL),
+(156, 'F-056', 56, 'fattener', 104.00, 3, 'active', '2026-10-24', NULL),
+(157, 'F-057', 57, 'fattener', 88.00, NULL, 'dead', '2026-11-02', NULL),
+(158, 'P-058', 58, 'piglet', 16.00, 3, 'active', '2026-11-05', '2026-11-05'),
+(159, 'P-059', 59, 'piglet', 12.50, 3, 'active', '2026-11-15', '2026-11-15'),
+(160, 'S-060', 60, 'sow', 172.00, 8, 'active', '2026-11-30', NULL),
+(161, 'B-061', 61, 'boar', 178.00, 2, 'active', '2026-12-01', NULL),
+(162, 'S-062', 62, 'sow', 160.00, 23, 'active', '2026-09-10', NULL),
+(163, 'S-063', 63, 'sow', 168.00, 6, 'active', '2026-09-30', NULL),
+(164, 'S-064', 64, 'sow', 155.00, 10, 'active', '2026-10-20', NULL),
+(166, 'P-065', 65, 'piglet', 1.50, 10, 'active', '2026-12-13', '2026-10-14');
 
 -- --------------------------------------------------------
 
@@ -1291,10 +1478,10 @@ INSERT INTO `sow_records` (`sow_record_id`, `pig_id`, `mating_date`, `expected_f
 (910, 106, '2026-08-13', '2026-12-05', 'farrowed', 0),
 (911, 117, '2026-10-27', '2027-02-18', 'pregnant', 0),
 (913, 106, '2026-12-04', '2027-03-28', 'pregnant', 0),
-(914, 162, '2026-09-24', '2027-01-16', 'pregnant', 0),
+(914, 162, '2026-08-27', '2026-12-19', 'pregnant', 0),
 (915, 163, '2026-10-20', '2027-02-11', 'pregnant', 0),
 (916, 164, '2026-11-05', '2027-02-27', 'pregnant', 0),
-(917, 131, '2026-08-21', '2026-12-13', 'pregnant', 0),
+(917, 131, '2026-08-21', '2026-12-13', 'failed', 0),
 (918, 107, '2026-12-13', '2027-04-06', 'pregnant', 0);
 
 -- --------------------------------------------------------
@@ -1317,7 +1504,6 @@ CREATE TABLE `users` (
 
 INSERT INTO `users` (`user_id`, `username`, `password`, `role`, `created_at`) VALUES
 (1, 'admin67', '$2y$10$PTMySUDeOqIVH8b2bBXBj.sh0Qjr8zyzfGLg3eonE9vgyufOzUSJG', 'admin', '2026-10-29 07:27:33'),
-(2, 'staff', '$2y$10$VG2RcrTFsnKMrpLoLI.LrelIAXultM5wlgG0c0fcJl54iBUXhmu4G', 'staff', '2026-10-29 07:27:33'),
 (3, 'staff67', '$2y$10$P1glbBpwEz1/MaUbJ0Y9aO3cNwrLtvxHq64MqOO73sShI3JMw5fsq', 'staff', '2026-10-29 08:23:56');
 
 --
@@ -1345,6 +1531,13 @@ ALTER TABLE `farm_profile`
   ADD PRIMARY KEY (`profile_id`);
 
 --
+-- Indexes for table `login_attempts`
+--
+ALTER TABLE `login_attempts`
+  ADD PRIMARY KEY (`throttle_key`),
+  ADD KEY `login_attempts_last_failed_at` (`last_failed_at`);
+
+--
 -- Indexes for table `monitoring_settings`
 --
 ALTER TABLE `monitoring_settings`
@@ -1358,12 +1551,31 @@ ALTER TABLE `notifications`
   ADD KEY `idx_notifications_user_read_created` (`user_id`,`read_at`,`created_at`);
 
 --
+-- Indexes for table `pens`
+--
+ALTER TABLE `pens`
+  ADD PRIMARY KEY (`pen_id`),
+  ADD UNIQUE KEY `uq_pens_pen_name` (`pen_name`),
+  ADD KEY `idx_pens_active_name` (`is_active`,`pen_name`);
+
+--
+-- Indexes for table `pen_transfers`
+--
+ALTER TABLE `pen_transfers`
+  ADD PRIMARY KEY (`transfer_id`),
+  ADD KEY `idx_pen_transfers_pig_time` (`pig_id`,`moved_at`),
+  ADD KEY `idx_pen_transfers_from_time` (`from_pen_id`,`moved_at`),
+  ADD KEY `idx_pen_transfers_to_time` (`to_pen_id`,`moved_at`),
+  ADD KEY `fk_pen_transfers_user` (`moved_by`);
+
+--
 -- Indexes for table `pigs`
 --
 ALTER TABLE `pigs`
   ADD PRIMARY KEY (`pig_id`),
   ADD UNIQUE KEY `uq_pigs_tag_number` (`tag_number`),
-  ADD UNIQUE KEY `uq_pigs_tag_sequence` (`tag_sequence`);
+  ADD UNIQUE KEY `uq_pigs_tag_sequence` (`tag_sequence`),
+  ADD KEY `idx_pigs_pen_status` (`pen_id`,`status`);
 
 --
 -- Indexes for table `pig_tag_counter`
@@ -1413,13 +1625,25 @@ ALTER TABLE `users`
 -- AUTO_INCREMENT for table `audit_logs`
 --
 ALTER TABLE `audit_logs`
-  MODIFY `log_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=225;
+  MODIFY `log_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=308;
 
 --
 -- AUTO_INCREMENT for table `notifications`
 --
 ALTER TABLE `notifications`
-  MODIFY `notification_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=166;
+  MODIFY `notification_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=175;
+
+--
+-- AUTO_INCREMENT for table `pens`
+--
+ALTER TABLE `pens`
+  MODIFY `pen_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=33;
+
+--
+-- AUTO_INCREMENT for table `pen_transfers`
+--
+ALTER TABLE `pen_transfers`
+  MODIFY `transfer_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=25;
 
 --
 -- AUTO_INCREMENT for table `pigs`
@@ -1455,11 +1679,26 @@ ALTER TABLE `sow_records`
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `user_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `user_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- Constraints for dumped tables
 --
+
+--
+-- Constraints for table `pen_transfers`
+--
+ALTER TABLE `pen_transfers`
+  ADD CONSTRAINT `fk_pen_transfers_from` FOREIGN KEY (`from_pen_id`) REFERENCES `pens` (`pen_id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_pen_transfers_pig` FOREIGN KEY (`pig_id`) REFERENCES `pigs` (`pig_id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_pen_transfers_to` FOREIGN KEY (`to_pen_id`) REFERENCES `pens` (`pen_id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_pen_transfers_user` FOREIGN KEY (`moved_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+--
+-- Constraints for table `pigs`
+--
+ALTER TABLE `pigs`
+  ADD CONSTRAINT `fk_pigs_pen` FOREIGN KEY (`pen_id`) REFERENCES `pens` (`pen_id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 --
 -- Constraints for table `sale_items`

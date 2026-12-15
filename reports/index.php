@@ -3,6 +3,7 @@ require __DIR__ . '/../includes/auth.php';
 require_role('admin');
 require __DIR__ . '/../includes/db.php';
 require __DIR__ . '/../includes/report-filters.php';
+require_once __DIR__ . '/../includes/pens.php';
 
 $pageTitle = 'Reports';
 $today = new DateTimeImmutable('today');
@@ -308,23 +309,29 @@ $activeHerd = $pdo->query("SELECT COUNT(*) FROM pigs WHERE status = 'active'")->
 $totalHerd = (int) $pdo->query('SELECT COUNT(*) FROM pigs')->fetchColumn();
 $totalWeight = (float) $pdo->query("SELECT COALESCE(SUM(weight), 0) FROM pigs WHERE status = 'active'")->fetchColumn();
 $averageWeight = (float) $pdo->query("SELECT COALESCE(AVG(weight), 0) FROM pigs WHERE status = 'active'")->fetchColumn();
-$deadHerd = (int) $pdo->query("SELECT COUNT(*) FROM pigs WHERE status = 'dead'")->fetchColumn();
 $sales30 = $pdo->query("SELECT COUNT(*), COALESCE(SUM(total_amount), 0) FROM sales WHERE sale_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)")->fetch(PDO::FETCH_NUM);
 $overallSales = (float) $pdo->query('SELECT COALESCE(SUM(total_amount), 0) FROM sales')->fetchColumn();
-$breeding = $pdo->query("SELECT status, COUNT(*) total, COALESCE(SUM(piglets_born), 0) piglets FROM sow_records GROUP BY status ORDER BY FIELD(status, 'pregnant', 'farrowed', 'failed')")->fetchAll();
 $population = $pdo->query("SELECT category, COUNT(*) total FROM pigs WHERE status = 'active' GROUP BY category ORDER BY FIELD(category, 'sow', 'fattener', 'boar', 'piglet')")->fetchAll();
 $salesSummary = $pdo->query(
     'SELECT COUNT(*) AS pigs_sold, COALESCE(SUM(sold_weight), 0) AS weight_sold
      FROM sale_items'
 )->fetch();
-$piglets = (int) $pdo->query("SELECT COALESCE(SUM(piglets_born), 0) FROM sow_records WHERE status = 'farrowed'")->fetchColumn();
+$penStats = pen_capacity_stats($pdo);
+$penMetricCards = [
+    ['Active pens', $penStats['active_pens']],
+    ['Archived pens', $penStats['archived_pens']],
+    ['Available pens', $penStats['available_pens']],
+    ['Almost full', $penStats['almost_full']],
+    ['Full', $penStats['full']],
+    ['Available spaces', $penStats['available_spaces']],
+];
 $populationLabels = array_map(static fn (array $row): string => ucfirst($row['category']), $population);
 $populationValues = array_map(static fn (array $row): int => (int) $row['total'], $population);
 $maxPeriodRevenue = max(1, ...array_column($salesDetailData['buckets'], 'revenue'));
 require __DIR__ . '/../includes/header.php';
 ?>
 <div class="page-heading">
-    <div><p class="eyebrow">Farm intelligence</p><h2>Reports & analytics</h2><p>Make decisions from herd, breeding, sales, and barn-environment trends.</p></div>
+    <div><p class="eyebrow">Farm intelligence</p><h2>Reports & analytics</h2><p>Make decisions from herd, pen capacity, sales, and barn-environment trends.</p></div>
     <a class="btn btn-primary primary-action" href="<?= e($reportExportUrl('all', null, [
         'sales_trend' => $salesTrendRange,
         'sales_detail' => $salesDetailRange,
@@ -414,18 +421,27 @@ require __DIR__ . '/../includes/header.php';
         </div>
     </div>
     <div class="col-xl-5">
-        <div class="card h-100">
-            <div class="report-card-heading"><div><h3 class="section-title">Breeding performance</h3><div class="section-note">Current sow-record outcomes</div></div><a class="btn btn-outline-secondary report-icon-action" href="<?= e($reportExportUrl('breeding')) ?>" aria-label="Download breeding report" title="Download breeding report"><i data-lucide="download" aria-hidden="true"></i></a></div>
-            <?php foreach ($breeding as $row): ?>
-                <div class="report-progress-row">
-                    <div><span><?= e(ucfirst($row['status'])) ?></span><strong><?= e($row['total']) ?></strong></div>
-                    <div class="population-track"><span class="population-fill <?= $row['status'] === 'pregnant' ? 'status-pregnant' : ($row['status'] === 'farrowed' ? 'status-farrowed' : 'status-failed') ?>" style="width: <?= $breeding ? ((int) $row['total'] / max(1, array_sum(array_column($breeding, 'total'))) * 100) : 0 ?>%"></span></div>
-                    <?php if ($row['status'] === 'farrowed'): ?><small><?= e($row['piglets']) ?> piglets recorded</small><?php endif; ?>
+        <article class="card h-100 report-pen-card" aria-labelledby="report-pen-card-title">
+            <header class="report-card-heading">
+                <div><h3 class="section-title" id="report-pen-card-title">Pen statistics</h3><div class="section-note">Current occupancy and pen status</div></div>
+                <a class="btn btn-outline-secondary report-icon-action" href="<?= e($reportExportUrl('pens')) ?>" aria-label="Download pen statistics report CSV" title="Download pen statistics report CSV"><i data-lucide="download" aria-hidden="true"></i></a>
+            </header>
+            <div class="report-pen-capacity">
+                <div class="report-pen-capacity-heading">
+                    <span>Occupied capacity</span>
+                    <strong><?= number_format($penStats['occupied']) ?> / <?= number_format($penStats['capacity']) ?></strong>
                 </div>
-            <?php endforeach; ?>
-            <?php if (!$breeding): ?><p class="text-muted py-4 mb-0">No breeding records yet.</p><?php endif; ?>
-            <div class="report-mini-grid"><div><strong><?= $piglets ?></strong><span>Piglets born</span></div><div><strong><?= $deadHerd ?></strong><span>Dead records</span></div></div>
-        </div>
+                <div class="report-pen-meter" role="progressbar" aria-label="Active pen capacity" aria-valuemin="0" aria-valuemax="<?= max(1, $penStats['capacity']) ?>" aria-valuenow="<?= min($penStats['occupied'], max(1, $penStats['capacity'])) ?>" aria-valuetext="<?= e($penStats['capacity'] > 0 ? number_format($penStats['occupied']) . ' of ' . number_format($penStats['capacity']) . ' active pen spaces occupied' : 'No active pens registered') ?>">
+                    <span style="width: <?= e((string) $penStats['occupancy_percent']) ?>%"></span>
+                </div>
+                <span class="report-pen-utilization"><?= $penStats['capacity'] > 0 ? number_format($penStats['occupancy_percent'], 1) . '% utilized' : 'No active pens registered' ?></span>
+            </div>
+            <dl class="report-pen-stats">
+                <?php foreach ($penMetricCards as [$label, $value]): ?>
+                    <div><dt><?= e($label) ?></dt><dd><?= number_format($value) ?></dd></div>
+                <?php endforeach; ?>
+            </dl>
+        </article>
     </div>
 </div>
 <section class="card report-sales-detail" id="report-sales-detail-results" aria-busy="false" aria-labelledby="report-sales-detail-title">

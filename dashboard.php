@@ -3,6 +3,7 @@ require __DIR__ . '/includes/auth.php';
 require_login();
 require __DIR__ . '/includes/db.php';
 require __DIR__ . '/includes/dashboard-data.php';
+require_once __DIR__ . '/includes/pens.php';
 require_once __DIR__ . '/includes/notifications.php';
 
 $pageTitle = 'Dashboard';
@@ -10,6 +11,8 @@ $pageScript = 'dashboard.js';
 $role = $_SESSION['role'] ?? 'staff';
 $profile = dashboard_profile($pdo);
 $stats = dashboard_stats($pdo);
+$penStats = pen_capacity_stats($pdo);
+$penOccupancyPercent = $penStats['occupancy_percent'];
 notifications_ensure_schema($pdo);
 $notifications = notifications_unread($pdo, (int) $_SESSION['user_id'], $role, null);
 $notificationCount = notifications_unread_count($pdo, (int) $_SESSION['user_id'], $role);
@@ -85,7 +88,33 @@ require __DIR__ . '/includes/header.php';
 </div>
 <div class="row g-3 mt-1">
     <div class="col-xl-4"><div class="card h-100"><div class="d-flex justify-content-between align-items-start"><div><h3 class="section-title">Barn environment</h3><div class="section-note">Latest ESP32 + DHT22 reading</div></div><span id="sensor-status" class="chip chip-success">Connected</span></div><div class="environment-bars mt-3"><div class="environment-bar"><div class="environment-bar-head"><strong>Temperature</strong><span class="environment-bar-value" id="sensor-temp"><?= e($latest['temperature']) ?><?= is_numeric($latest['temperature']) ? ' °C' : '' ?></span></div><div class="environment-track"><span class="environment-fill temperature" id="sensor-temp-bar" style="width: <?= is_numeric($latest['temperature']) ? min(100, max(0, ((float) $latest['temperature'] / 60) * 100)) : 0 ?>%"></span></div><div class="environment-scale"><span>0°C</span><span>60°C</span></div><div class="environment-guidance">Heat-stress threshold: above <?= e($profile['heat_threshold']) ?>°C</div></div><div class="environment-bar"><div class="environment-bar-head"><strong>Air humidity</strong><span class="environment-bar-value" id="sensor-humid"><?= e($latest['humidity']) ?><?= is_numeric($latest['humidity']) ? ' %' : '' ?></span></div><div class="environment-track"><span class="environment-fill humidity" id="sensor-humid-bar" style="width: <?= is_numeric($latest['humidity']) ? min(100, max(0, (float) $latest['humidity'])) : 0 ?>%"></span></div><div class="environment-scale"><span>0%</span><span>100%</span></div><div class="environment-guidance">Comfortable range 60–80%</div></div></div><div id="heat-alert" class="alert alert-danger mt-3 d-none">Heat-stress threshold exceeded. Check the affected pen.</div><div class="section-note mt-3">Updated <span id="sensor-time"><?= e($latest['recorded_at'] ?? 'No readings yet') ?></span></div></div></div>
-    <div class="col-xl-4"><div class="card h-100 population-card"><div class="d-flex justify-content-between align-items-start gap-2"><div><h3 class="section-title">Herd population</h3><div class="section-note">Active pigs by category</div></div><button class="btn btn-sm chart-switch dashboard-pill-population" type="button" data-chart-switch aria-pressed="true">Bar view</button></div><?php $populationMax = max(1, (int) max($stats['boar'], $stats['fattener'], $stats['sow'], $stats['piglet'])); $populationCount = $stats['boar'] + $stats['fattener'] + $stats['sow'] + $stats['piglet']; $populationTotal = max(1, $populationCount); ?><div class="population-bars" data-population-bars hidden><div class="population-bar"><div class="population-bar-head"><span>Fatteners</span><strong><?= number_format($stats['fattener']) ?></strong></div><div class="population-track"><span class="population-fill fattener" style="width: <?= ($stats['fattener'] / $populationMax) * 100 ?>%"></span></div></div><div class="population-bar"><div class="population-bar-head"><span>Sows</span><strong><?= number_format($stats['sow']) ?></strong></div><div class="population-track"><span class="population-fill sow" style="width: <?= ($stats['sow'] / $populationMax) * 100 ?>%"></span></div></div><div class="population-bar"><div class="population-bar-head"><span>Boars</span><strong><?= number_format($stats['boar']) ?></strong></div><div class="population-track"><span class="population-fill boar" style="width: <?= ($stats['boar'] / $populationMax) * 100 ?>%"></span></div></div><div class="population-bar"><div class="population-bar-head"><span>Piglets</span><strong><?= number_format($stats['piglet']) ?></strong></div><div class="population-track"><span class="population-fill piglet" style="width: <?= ($stats['piglet'] / $populationMax) * 100 ?>%"></span></div></div></div><div class="population-donut-wrap" data-population-donut><div class="population-donut<?= $populationCount === 0 ? ' is-empty' : '' ?>" style="--fattener: <?= ($stats['fattener'] / $populationTotal) * 100 ?>%; --sow: <?= ($stats['sow'] / $populationTotal) * 100 ?>%; --boar: <?= ($stats['boar'] / $populationTotal) * 100 ?>%"></div><div class="population-legend"><span><i class="legend-dot fattener"></i>Fatteners <?= number_format($stats['fattener']) ?></span><span><i class="legend-dot sow"></i>Sows <?= number_format($stats['sow']) ?></span><span><i class="legend-dot boar"></i>Boars <?= number_format($stats['boar']) ?></span><span><i class="legend-dot piglet"></i>Piglets <?= number_format($stats['piglet']) ?></span></div></div></div></div>
+    <div class="col-xl-4">
+        <article class="card h-100 dashboard-pen-card" aria-labelledby="dashboard-pen-card-title">
+            <header class="dashboard-pen-heading">
+                <div>
+                    <h3 class="section-title" id="dashboard-pen-card-title">Pen capacity</h3>
+                    <div class="section-note">Occupancy across active pens</div>
+                </div>
+            </header>
+            <div class="dashboard-pen-capacity">
+                <div class="dashboard-pen-capacity-heading">
+                    <span>Occupied capacity</span>
+                    <strong><?= number_format($penStats['occupied']) ?> / <?= number_format($penStats['capacity']) ?></strong>
+                </div>
+                <div class="dashboard-pen-meter" role="progressbar" aria-label="Active pen capacity" aria-valuemin="0" aria-valuemax="<?= max(1, $penStats['capacity']) ?>" aria-valuenow="<?= $penStats['occupied'] ?>" aria-valuetext="<?= $penStats['capacity'] > 0 ? e(number_format($penStats['occupied']) . ' of ' . number_format($penStats['capacity']) . ' active pen spaces occupied') : 'No active pens registered' ?>">
+                    <span style="width: <?= $penOccupancyPercent ?>%"></span>
+                </div>
+                <span class="dashboard-pen-utilization"><?= $penStats['capacity'] > 0 ? number_format($penOccupancyPercent, 1) . '% utilized' : 'No active pens registered' ?></span>
+            </div>
+            <dl class="dashboard-pen-metrics">
+                <div><dt>Active pens</dt><dd><?= number_format($penStats['active_pens']) ?></dd></div>
+                <div><dt>Available spaces</dt><dd><?= number_format($penStats['available_spaces']) ?></dd></div>
+                <div><dt>Almost full</dt><dd><?= number_format($penStats['almost_full']) ?></dd></div>
+                <div><dt>Full</dt><dd><?= number_format($penStats['full']) ?></dd></div>
+            </dl>
+            <footer class="dashboard-pen-footer"><a class="btn btn-sm btn-outline-secondary" href="<?= BASE_URL ?>/pens/index.php">View pens</a></footer>
+        </article>
+    </div>
     <div class="col-xl-4">
         <div class="card h-100" data-notification-pagination data-notification-page="0">
             <div class="d-flex justify-content-between align-items-start gap-2">

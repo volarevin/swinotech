@@ -13,6 +13,7 @@ $headerUsernameInitials = $headerUsernameInitials !== '' ? $headerUsernameInitia
 $nav = [
     ['label' => 'Dashboard', 'href' => 'dashboard.php', 'icon' => 'layout-dashboard', 'section' => 'dashboard'],
     ['label' => 'Pig Inventory', 'href' => 'pigs/index.php', 'icon' => 'piggy-bank', 'section' => 'pigs'],
+    ['label' => 'Pen Management', 'href' => 'pens/index.php', 'icon' => 'warehouse', 'section' => 'pens'],
     ['label' => 'Sow Tracker', 'href' => 'sows/index.php', 'icon' => 'heart-pulse', 'section' => 'sows'],
     ['label' => 'Monitoring', 'href' => 'monitoring/index.php', 'icon' => 'activity', 'section' => 'monitoring'],
 ];

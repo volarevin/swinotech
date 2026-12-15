@@ -3,6 +3,7 @@ require __DIR__ . '/../includes/auth.php';
 require_login();
 require __DIR__ . '/../includes/db.php';
 require __DIR__ . '/../includes/pig-tags.php';
+require_once __DIR__ . '/../includes/pens.php';
 require_once __DIR__ . '/../includes/notifications.php';
 require_once __DIR__ . '/../includes/audit.php';
 notifications_ensure_schema($pdo);
@@ -15,10 +16,13 @@ verify_csrf();
 
 $pigId = filter_var($_POST['pig_id'] ?? null, FILTER_VALIDATE_INT);
 $category = $_POST['category'] ?? null;
+$penValue = $_POST['pen_id'] ?? null;
+$penId = is_string($penValue) ? filter_var(trim($penValue), FILTER_VALIDATE_INT) : false;
 if ($pigId === false || $pigId === null || $pigId < 1
-    || !is_string($category) || !in_array($category, ['boar', 'fattener', 'sow'], true)) {
+    || !is_string($category) || !in_array($category, ['boar', 'fattener', 'sow'], true)
+    || $penId === false || $penId < 1) {
     http_response_code(422);
-    exit('Choose a valid piglet and category.');
+    exit('Choose a valid piglet, category, and active pen.');
 }
 
 $weightValue = $_POST['weight'] ?? '';
@@ -39,8 +43,9 @@ if ($weightValue !== '') {
 
 try {
     $pdo->beginTransaction();
+    $selectedPen = pen_lock_and_validate_capacity($pdo, (int) $penId, 1, [$pigId]);
     $pigStatement = $pdo->prepare(
-        'SELECT pig_id, tag_number, tag_sequence, category, status, birth_date,
+        'SELECT pig_id, tag_number, tag_sequence, category, status, birth_date, pen_id, weight,
                 DATEDIFF(CURDATE(), birth_date) AS age_days
          FROM pigs
          WHERE pig_id = :pig_id
@@ -59,10 +64,28 @@ try {
     $newTag = pig_tag((int) $pig['tag_sequence'], $category);
     $updatedWeight = $recordedWeight ?? (float) $pig['weight'];
     $previousWeight = number_format((float) $pig['weight'], 2);
-    $updateSql = 'UPDATE pigs SET tag_number = :tag, category = :category';
+    $currentPenId = $pig['pen_id'] === null ? null : (int) $pig['pen_id'];
+    $penChanged = $currentPenId !== (int) $selectedPen['pen_id'];
+    $sourcePenName = null;
+    $sourcePenLabel = null;
+    if ($penChanged && $currentPenId !== null) {
+        $sourcePenStatement = $pdo->prepare('SELECT pen_name, pen_label FROM pens WHERE pen_id = :pen_id');
+        $sourcePenStatement->execute(['pen_id' => $currentPenId]);
+        $sourcePen = $sourcePenStatement->fetch();
+        if (!$sourcePen) {
+            throw new InvalidArgumentException('The current pen could not be found. Reload and try again.');
+        }
+        $sourcePenName = (string) $sourcePen['pen_name'];
+        $sourcePenLabel = (string) $sourcePen['pen_label'];
+    }
+    $previousPenName = $currentPenId === null
+        ? 'Unassigned'
+        : pen_display_name($sourcePenName, $sourcePenLabel);
+    $updateSql = 'UPDATE pigs SET tag_number = :tag, category = :category, pen_id = :pen_id';
     $updateParameters = [
         'tag' => $newTag,
         'category' => $category,
+        'pen_id' => (int) $selectedPen['pen_id'],
         'pig_id' => $pigId,
     ];
     if ($recordedWeight !== null) {
@@ -83,22 +106,47 @@ try {
         redirect('pigs/index.php');
     }
 
+    if ($penChanged) {
+        $transferStatement = $pdo->prepare(
+            'INSERT INTO pen_transfers
+                (pig_id, pig_tag_number, from_pen_id, from_pen_name, from_pen_label, to_pen_id, to_pen_name, to_pen_label, moved_by)
+             VALUES (:pig_id, :tag, :from_pen_id, :from_pen_name, :from_pen_label, :to_pen_id, :to_pen_name, :to_pen_label, :moved_by)'
+        );
+        $transferStatement->execute([
+            'pig_id' => $pigId,
+            'tag' => $newTag,
+            'from_pen_id' => $currentPenId,
+            'from_pen_name' => $sourcePenName,
+            'from_pen_label' => $sourcePenLabel,
+            'to_pen_id' => (int) $selectedPen['pen_id'],
+            'to_pen_name' => $selectedPen['pen_name'],
+            'to_pen_label' => $selectedPen['pen_label'],
+            'moved_by' => (int) $_SESSION['user_id'],
+        ]);
+    }
+
     audit_log(
         $pdo,
         "Changed piglet {$pig['tag_number']} to {$category}",
-        "Tag: {$pig['tag_number']}; Category: piglet; Birth date: {$pig['birth_date']}; Weight: {$previousWeight} kg",
-        "Tag: {$newTag}; Category: {$category}; Birth date: {$pig['birth_date']}; Weight: " . number_format($updatedWeight, 2) . ' kg'
+        "Tag: {$pig['tag_number']}; Category: piglet; Birth date: {$pig['birth_date']}; Weight: {$previousWeight} kg; Pen: {$previousPenName}",
+        "Tag: {$newTag}; Category: {$category}; Birth date: {$pig['birth_date']}; Weight: " . number_format($updatedWeight, 2) . " kg; Pen: {$selectedPen['display_name']}"
     );
     notification_publish(
         $pdo,
         'piglet_category_changed',
         'Piglet category updated',
-        $pig['tag_number'] . ' changed to ' . $newTag . ' · ' . ucfirst($category) . ' · ' . number_format($updatedWeight, 2) . ' kg',
+        $pig['tag_number'] . ' changed to ' . $newTag . ' · ' . ucfirst($category) . ' · ' . number_format($updatedWeight, 2) . ' kg · ' . $selectedPen['display_name'],
         'arrow-right-left',
         'brand',
         'pigs/edit.php?id=' . $pigId
     );
     $pdo->commit();
+} catch (InvalidArgumentException $exception) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    flash('error', $exception->getMessage());
+    redirect('pigs/index.php');
 } catch (PDOException $exception) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
@@ -108,5 +156,9 @@ try {
     redirect('pigs/index.php');
 }
 
-flash('success', 'Pig category updated to ' . ucfirst($category) . ' as ' . $newTag . '.');
+$successMessage = 'Pig category updated to ' . ucfirst($category) . ' as ' . $newTag . ' in ' . $selectedPen['display_name'] . '.';
+if ($penChanged) {
+    $successMessage .= ' Pen transfer recorded.';
+}
+flash('success', $successMessage);
 redirect('pigs/index.php');

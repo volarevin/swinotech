@@ -2,6 +2,7 @@
 require __DIR__ . '/../includes/auth.php';
 require_role('admin');
 require __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/audit.php';
 
 $pageTitle = 'Audit Logs';
 $roleFilter = (string) ($_GET['role'] ?? '');
@@ -21,6 +22,10 @@ if (!isset($auditTypes[$type])) {
 $deleteError = null;
 $filterSql = $type === '' ? '1=1' : $auditTypes[$type]['sql'];
 $roleSql = $roleFilter === '' ? '1=1' : "u.role = " . $pdo->quote($roleFilter);
+$pageSize = 15;
+$requestedPage = filter_var($_GET['page'] ?? '1', FILTER_VALIDATE_INT);
+$page = $requestedPage === false || $requestedPage < 1 ? 1 : (int) $requestedPage;
+$auditFilterParams = ['role' => $roleFilter, 'type' => $type, 'search' => $search];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $selectedLogIds = array_values(array_filter(array_map('intval', (array) ($_POST['log_ids'] ?? []))));
@@ -38,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'like_after' => $likeSearch,
         ]);
         flash('success', $delete->rowCount() . ' audit log(s) deleted.');
-        redirect('audit/index.php?role=' . urlencode($roleFilter) . '&type=' . urlencode($type) . '&search=' . urlencode($search));
+        redirect('audit/index.php?' . http_build_query($auditFilterParams + ['page' => $page]));
     }
     if (!$selectedLogIds) {
         $deleteError = 'Select at least one audit log to delete.';
@@ -47,16 +52,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $delete = $pdo->prepare("DELETE FROM audit_logs WHERE log_id IN ({$placeholders})");
         $delete->execute($selectedLogIds);
         flash('success', $delete->rowCount() . ' audit log(s) deleted.');
-        redirect('audit/index.php?role=' . urlencode($roleFilter) . '&type=' . urlencode($type) . '&search=' . urlencode($search));
+        redirect('audit/index.php?' . http_build_query($auditFilterParams + ['page' => $page]));
     }
 }
-$statement = $pdo->prepare("SELECT a.log_id, a.user_id, u.username, u.role, a.action_description, a.before_value, a.after_value, a.created_at
-    FROM audit_logs a JOIN users u ON u.user_id = a.user_id
-    WHERE {$filterSql} AND {$roleSql}
-      AND (:search = '' OR u.username LIKE :like_user OR a.action_description LIKE :like_action OR a.before_value LIKE :like_before OR a.after_value LIKE :like_after)
-    ORDER BY a.created_at DESC, a.log_id DESC LIMIT 100");
 $likeSearch = "%{$search}%";
-$statement->execute(['search' => $search, 'like_user' => $likeSearch, 'like_action' => $likeSearch, 'like_before' => $likeSearch, 'like_after' => $likeSearch]);
+$fromSql = 'FROM audit_logs a JOIN users u ON u.user_id = a.user_id';
+$whereSql = "WHERE {$filterSql} AND {$roleSql}
+      AND (:search = '' OR u.username LIKE :like_user OR a.action_description LIKE :like_action OR a.before_value LIKE :like_before OR a.after_value LIKE :like_after)";
+$searchParameters = [
+    'search' => $search,
+    'like_user' => $likeSearch,
+    'like_action' => $likeSearch,
+    'like_before' => $likeSearch,
+    'like_after' => $likeSearch,
+];
+$countStatement = $pdo->prepare("SELECT COUNT(*) {$fromSql} {$whereSql}");
+$countStatement->execute($searchParameters);
+$totalLogs = (int) $countStatement->fetchColumn();
+$pageCount = max(1, (int) ceil($totalLogs / $pageSize));
+$page = min($page, $pageCount);
+$firstLogNumber = $totalLogs > 0 ? ($page - 1) * $pageSize + 1 : 0;
+$lastLogNumber = min($page * $pageSize, $totalLogs);
+$auditPageUrl = static function (int $targetPage) use ($auditFilterParams): string {
+    return 'index.php?' . http_build_query($auditFilterParams + ['page' => $targetPage]);
+};
+$statement = $pdo->prepare("SELECT a.log_id, a.user_id, u.username, u.role, a.action_description, a.before_value, a.after_value, a.created_at
+    {$fromSql}
+    {$whereSql}
+    ORDER BY a.created_at DESC, a.log_id DESC
+    LIMIT :page_size OFFSET :page_offset");
+foreach ($searchParameters as $name => $value) {
+    $statement->bindValue(':' . $name, $value);
+}
+$statement->bindValue(':page_size', $pageSize, PDO::PARAM_INT);
+$statement->bindValue(':page_offset', ($page - 1) * $pageSize, PDO::PARAM_INT);
+$statement->execute();
 $logs = $statement->fetchAll();
 if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest') {
     echo '<div id="audit-results-fragment">';
@@ -101,7 +131,7 @@ $nextRole = $roleFilter === '' ? 'staff' : ($roleFilter === 'staff' ? 'admin' : 
     </div>
 </form>
 <form method="post"
-    action="index.php?role=<?= urlencode($roleFilter) ?>&type=<?= urlencode($type) ?>&search=<?= urlencode($search) ?>"
+    action="<?= e($auditPageUrl($page)) ?>"
     data-audit-delete-form>
     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
     <div class="audit-toolbar"><label class="select-all-control"><input type="checkbox"
