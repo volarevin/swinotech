@@ -95,6 +95,7 @@ require __DIR__ . '/includes/header.php';
                     <h3 class="section-title" id="dashboard-pen-card-title">Pen capacity</h3>
                     <div class="section-note">Occupancy across active pens</div>
                 </div>
+                <a class="btn btn-sm chart-switch dashboard-pill-tracker" href="<?= BASE_URL ?>/pens/index.php">View pens</a>
             </header>
             <div class="dashboard-pen-capacity">
                 <div class="dashboard-pen-capacity-heading">
@@ -112,7 +113,6 @@ require __DIR__ . '/includes/header.php';
                 <div><dt>Almost full</dt><dd><?= number_format($penStats['almost_full']) ?></dd></div>
                 <div><dt>Full</dt><dd><?= number_format($penStats['full']) ?></dd></div>
             </dl>
-            <footer class="dashboard-pen-footer"><a class="btn btn-sm btn-outline-secondary" href="<?= BASE_URL ?>/pens/index.php">View pens</a></footer>
         </article>
     </div>
     <div class="col-xl-4">
